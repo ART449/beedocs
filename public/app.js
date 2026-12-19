@@ -1,5 +1,5 @@
 // © 2026 iArtLabs / Javier Arturo Torres Casillas
-// BeeDocs — interfaz: editor de bloques, propiedades, vista tabla, grafo, recibos, IA (agente) y terminal.
+// BeeDocs — interfaz: editor de bloques, propiedades, vista tabla, grafo, recibos, IA (agente), terminal y agenda.
 'use strict';
 (function () {
   const $ = s => document.querySelector(s);
@@ -340,7 +340,7 @@
 
   // ---------- Vistas
   function mostrar(v) {
-    ['pagina', 'tabla', 'grafo', 'recibos', 'ia', 'terminal'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
+    ['pagina', 'tabla', 'grafo', 'recibos', 'ia', 'terminal', 'agenda'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
   }
   document.querySelector('.vistas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/' + b.dataset.vista; });
 
@@ -566,6 +566,180 @@
   $('#term-matar').addEventListener('click', () => { if (procActual) api('POST', `/api/terminal/${procActual}/matar`).catch(e => escribirTerm(e.message + '\n', 'err')); });
   $('#term-limpiar').addEventListener('click', () => { $('#term-salida').textContent = ''; });
 
+  // ---------- Agenda: calendario del mes + BZZ y tareas programadas
+  const ICONO_TIPO = { nota: '📝', recordatorio: '⏰', bzz: '🐝', ia: '🤖' };
+  const DIAS_SEM = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie', 'Sáb', 'Dom'];
+  const NOMBRE_DIA = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const p2 = n => String(n).padStart(2, '0');
+  const fechaISO = d => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
+  let agMes = null;            // Date del primer día del mes que se ve
+  let agDatos = null;          // respuesta de /api/agenda
+  let agEditando = null;       // evento abierto en el diálogo
+
+  async function vistaAgenda() {
+    if (pagina) await guardar();
+    pagina = null; mostrar('agenda');
+    if (!agMes) { const h = new Date(); agMes = new Date(h.getFullYear(), h.getMonth(), 1); }
+    await pintarAgenda();
+  }
+
+  async function pintarAgenda() {
+    const inicio = new Date(agMes); inicio.setDate(1 - ((agMes.getDay() + 6) % 7)); // lunes antes del día 1
+    const fin = new Date(inicio); fin.setDate(inicio.getDate() + 41);
+    agDatos = await api('GET', `/api/agenda?desde=${fechaISO(inicio)}&hasta=${fechaISO(fin)}`);
+    const hoy = agDatos.ahora.slice(0, 10);
+    // si el mes es el actual del servidor, úsalo como referencia de "hoy"
+    const mesTxt = agMes.toLocaleDateString('es-MX', { month: 'long', year: 'numeric' });
+    $('#ag-mes').textContent = mesTxt.charAt(0).toUpperCase() + mesTxt.slice(1);
+    $('#ag-zona').textContent = `Zona del servidor: ${agDatos.zona} · ahora ${agDatos.ahora.replace('T', ' ')}`;
+    $('#ag-bus').textContent = agDatos.inbeebox ? 'INBEEBOX conectado: los BZZ salen al bus.' : 'INBEEBOX apagado: los BZZ van a fallar con error claro (pon INBEEBOX_URL).';
+    const porDia = {};
+    const meter = (dia, item) => { (porDia[dia] = porDia[dia] || []).push(item); };
+    for (const p of agDatos.paginas) meter(String(p.fecha).slice(0, 10), { clase: 'pagina', hora: String(p.fecha).slice(11, 16), texto: `${p.icono || '📄'} ${p.titulo}`, data: `data-slug="${esc(p.slug)}" data-fecha="${esc(p.fecha)}"` });
+    for (const ev of agDatos.eventos) for (const o of ev.ocurrencias) {
+      meter(o.slice(0, 10), { clase: `${ev.tipo}${ev.ultimo?.estado === 'error' ? ' error' : ''}`, hora: o.slice(11, 16), texto: `${ICONO_TIPO[ev.tipo]} ${o.slice(11, 16)} ${ev.titulo}`, data: `data-ev="${esc(ev.id)}"` });
+    }
+    let html = DIAS_SEM.map(d => `<div class="dsem">${d}</div>`).join('');
+    for (let k = 0; k < 42; k++) {
+      const d = new Date(inicio); d.setDate(inicio.getDate() + k);
+      const iso = fechaISO(d);
+      const items = (porDia[iso] || []).sort((a, b) => a.hora.localeCompare(b.hora));
+      html += `<div class="ag-dia${d.getMonth() !== agMes.getMonth() ? ' fuera' : ''}${iso === hoy ? ' hoy' : ''}" data-dia="${iso}"><span class="num">${d.getDate()}</span>`
+        + items.map(i => `<div class="ag-item ${i.clase}" draggable="true" ${i.data} title="${esc(i.texto)}">${esc(i.texto)}</div>`).join('') + '</div>';
+    }
+    $('#ag-mesgrid').innerHTML = html;
+    // semana: hoy + 6 días (del servidor)
+    const semana = [];
+    const h0 = new Date(hoy + 'T00:00');
+    for (let k = 0; k < 7; k++) {
+      const d = new Date(h0); d.setDate(h0.getDate() + k); const iso = fechaISO(d);
+      for (const i of (porDia[iso] || []).sort((a, b) => a.hora.localeCompare(b.hora))) semana.push(`<li ${i.data}><small>${NOMBRE_DIA[d.getDay()]} ${d.getDate()}${i.hora ? ' · ' + i.hora : ''}</small>${esc(i.texto)}</li>`);
+    }
+    $('#ag-semana').innerHTML = semana.join('') || '<li class="nota">Nada esta semana (o está en otro mes: navega con ‹ ›).</li>';
+    await revisarAvisos();
+  }
+
+  $('#ag-ant').addEventListener('click', () => { agMes = new Date(agMes.getFullYear(), agMes.getMonth() - 1, 1); pintarAgenda(); });
+  $('#ag-sig').addEventListener('click', () => { agMes = new Date(agMes.getFullYear(), agMes.getMonth() + 1, 1); pintarAgenda(); });
+  $('#ag-hoy').addEventListener('click', () => { const h = new Date(); agMes = new Date(h.getFullYear(), h.getMonth(), 1); pintarAgenda(); });
+
+  function clicItem(el) {
+    if (el.dataset.slug) { location.hash = '#/p/' + el.dataset.slug; return true; }
+    if (el.dataset.ev) { abrirDialogo(agDatos.eventos.find(e => e.id === el.dataset.ev)); return true; }
+    return false;
+  }
+  $('#ag-mesgrid').addEventListener('click', e => {
+    const it = e.target.closest('.ag-item'); if (it && clicItem(it)) return;
+    const dia = e.target.closest('.ag-dia'); if (dia) abrirDialogo(null, dia.dataset.dia);
+  });
+  $('#ag-semana').addEventListener('click', e => { const li = e.target.closest('li'); if (li) clicItem(li); });
+
+  // Arrastrar a otro día: cambia la fecha (página) o el "cuando" (evento). Ambos dejan recibo.
+  let agArrastre = null;
+  $('#ag-mesgrid').addEventListener('dragstart', e => {
+    const it = e.target.closest('.ag-item'); if (!it) return;
+    agArrastre = { slug: it.dataset.slug, fecha: it.dataset.fecha, ev: it.dataset.ev };
+    e.dataTransfer.setData('text/plain', it.dataset.slug || it.dataset.ev); e.dataTransfer.effectAllowed = 'move';
+  });
+  $('#ag-mesgrid').addEventListener('dragover', e => { const d = e.target.closest('.ag-dia'); if (agArrastre && d) { e.preventDefault(); document.querySelectorAll('.ag-dia.sobre').forEach(x => x.classList.remove('sobre')); d.classList.add('sobre'); } });
+  $('#ag-mesgrid').addEventListener('dragleave', e => { e.target.closest?.('.ag-dia')?.classList.remove('sobre'); });
+  $('#ag-mesgrid').addEventListener('drop', async e => {
+    const d = e.target.closest('.ag-dia'); if (!agArrastre || !d) return;
+    e.preventDefault(); d.classList.remove('sobre');
+    const a = agArrastre; agArrastre = null;
+    try {
+      if (a.slug) {
+        const hora = String(a.fecha).includes('T') ? String(a.fecha).slice(10) : '';
+        await api('PUT', '/api/paginas/' + a.slug, { fecha: d.dataset.dia + hora });
+      } else {
+        const ev = agDatos.eventos.find(x => x.id === a.ev);
+        await api('PUT', '/api/agenda/' + a.ev, { cuando: d.dataset.dia + 'T' + ev.cuando.slice(11, 16) });
+      }
+      bee('jumping');
+    } catch (err) { alert('No se movió: ' + err.message); }
+    pintarAgenda();
+  });
+
+  // Diálogo crear/editar
+  function pintarCamposTipo() {
+    const t = $('#ag-tipo').value;
+    $('#ag-bzz-caja').hidden = t !== 'bzz';
+    $('#ag-contenido-caja').firstChild.textContent = t === 'ia' ? 'Prompt para la IA ' : t === 'bzz' ? 'Mensaje al bus ' : 'Nota ';
+    $('#ag-contenido').placeholder = t === 'ia' ? 'Hazme un resumen de lo que cambió hoy en mis páginas' : '';
+  }
+  function pintarDiaRep() {
+    const r = $('#ag-repetir').value; const caja = $('#ag-diarep-caja'); const sel = $('#ag-diarep');
+    caja.hidden = !['semanal', 'mensual'].includes(r);
+    const base = new Date(($('#ag-dia').value || fechaISO(new Date())) + 'T00:00');
+    if (r === 'semanal') sel.innerHTML = NOMBRE_DIA.map((n, i) => `<option value="${i}" ${i === base.getDay() ? 'selected' : ''}>${n}</option>`).join('');
+    if (r === 'mensual') sel.innerHTML = Array.from({ length: 31 }, (_, i) => `<option value="${i + 1}" ${i + 1 === base.getDate() ? 'selected' : ''}>${i + 1}</option>`).join('');
+  }
+  $('#ag-tipo').addEventListener('change', () => { pintarCamposTipo(); if ($('#ag-tipo').value === 'bzz' && !$('#ag-contenido').value) $('#ag-contenido').value = $('#ag-plantilla').value; });
+  $('#ag-plantilla').addEventListener('change', () => { $('#ag-contenido').value = $('#ag-plantilla').value; if (!$('#ag-titulo').value) $('#ag-titulo').value = $('#ag-plantilla').value === 'BZZ' ? 'Despertar a la Colmena' : $('#ag-plantilla').value ? 'Quiet: déjenme respirar' : ''; });
+  $('#ag-repetir').addEventListener('change', pintarDiaRep);
+  $('#ag-dia').addEventListener('change', pintarDiaRep);
+
+  function abrirDialogo(ev, dia) {
+    agEditando = ev || null;
+    $('#ag-form-titulo').textContent = ev ? `${ICONO_TIPO[ev.tipo]} ${ev.titulo}` : `Programar el ${dia}`;
+    $('#ag-titulo').value = ev?.titulo || '';
+    $('#ag-dia').value = ev ? ev.cuando.slice(0, 10) : dia;
+    $('#ag-hora').value = ev ? ev.cuando.slice(11, 16) : '09:00';
+    $('#ag-tipo').value = ev?.tipo || 'nota';
+    $('#ag-canal').value = ev?.canal || 'ops';
+    $('#ag-contenido').value = ev?.contenido || '';
+    $('#ag-plantilla').value = ev && ['BZZ', 'bzZzZzZZ'].includes(ev.contenido) ? ev.contenido : ev ? '' : 'BZZ';
+    $('#ag-repetir').value = ev?.repetir?.tipo || 'una';
+    pintarCamposTipo(); pintarDiaRep();
+    if (ev?.repetir?.dia !== undefined) $('#ag-diarep').value = String(ev.repetir.dia);
+    $('#ag-probar').hidden = !ev; $('#ag-borrar').hidden = !ev;
+    const u = ev?.ultimo;
+    $('#ag-detalle').innerHTML = ev ? `Próximo: ${ev.proximo ? esc(new Date(ev.proximo).toLocaleString('es-MX')) : '—'} · Último: ${u ? `<b>${esc(u.estado)}</b> ${esc(new Date(u.fecha).toLocaleString('es-MX'))}${u.error ? ` · <span class="error">${esc(u.error)}</span>` : ''}${u.resultado ? ` · ${esc(u.resultado.slice(0, 160))}` : ''}` : 'nunca'}` : '';
+    $('#ag-dialogo').showModal();
+    $('#ag-titulo').focus();
+  }
+  $('#ag-cerrar').addEventListener('click', () => $('#ag-dialogo').close());
+  $('#ag-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const r = $('#ag-repetir').value;
+    const cuerpo = { titulo: $('#ag-titulo').value.trim(), cuando: `${$('#ag-dia').value}T${$('#ag-hora').value}`, tipo: $('#ag-tipo').value, contenido: $('#ag-contenido').value,
+      repetir: { tipo: r, ...(['semanal', 'mensual'].includes(r) ? { dia: Number($('#ag-diarep').value) } : {}) } };
+    if (cuerpo.tipo === 'bzz') cuerpo.canal = $('#ag-canal').value.trim() || 'ops';
+    try {
+      agEditando = agEditando ? await api('PUT', '/api/agenda/' + agEditando.id, cuerpo) : await api('POST', '/api/agenda', cuerpo);
+      $('#ag-dialogo').close(); pintarAgenda();
+    } catch (err) { $('#ag-detalle').innerHTML = `<span class="error">${esc(err.message)}</span>`; bee('failed'); }
+  });
+  $('#ag-probar').addEventListener('click', async () => {
+    if (!agEditando) return;
+    $('#ag-detalle').textContent = 'Disparando…'; bee('running');
+    try {
+      const r = await api('POST', `/api/agenda/${agEditando.id}/probar`);
+      agEditando = r.evento;
+      bee(r.estado === 'error' ? 'failed' : 'jumping');
+      abrirDialogo(agEditando);
+      pintarAgenda();
+    } catch (err) { $('#ag-detalle').innerHTML = `<span class="error">${esc(err.message)}</span>`; bee('failed'); }
+  });
+  $('#ag-borrar').addEventListener('click', async () => {
+    if (!agEditando || !confirm(`¿Borrar "${agEditando.titulo}" de la agenda?`)) return;
+    await api('DELETE', '/api/agenda/' + agEditando.id).catch(err => alert(err.message));
+    $('#ag-dialogo').close(); pintarAgenda();
+  });
+
+  // Avisos (badge): lo que se disparó y Art no ha visto
+  async function revisarAvisos() {
+    let av = [];
+    try { av = (await api('GET', '/api/agenda/avisos')).avisos; } catch { return; }
+    const b = $('#badge-agenda');
+    b.hidden = !av.length; b.textContent = av.length;
+    const caja = $('#ag-avisos');
+    caja.hidden = !av.length;
+    caja.innerHTML = av.length ? `<b>🔔 ${av.length} aviso${av.length > 1 ? 's' : ''} de la agenda</b><ul>${av.slice(0, 8).map(a => `<li>${ICONO_TIPO[a.tipo] || ''} <b>${esc(a.titulo)}</b> · ${esc(a.estado)} · ${esc(new Date(a.fecha).toLocaleString('es-MX'))}${a.error ? ` · <span class="error">${esc(a.error)}</span>` : ''}</li>`).join('')}</ul><button type="button" id="ag-vistos">Marcar como vistos</button>` : '';
+  }
+  $('#ag-avisos').addEventListener('click', async e => { if (e.target.id === 'ag-vistos') { await api('POST', '/api/agenda/avisos/vistos'); revisarAvisos(); } });
+  setInterval(revisarAvisos, 30000);
+
   // ---------- Rutas
   async function rutear() {
     const h = location.hash;
@@ -576,6 +750,7 @@
       if (h === '#/recibos') return await vistaRecibos();
       if (h === '#/ia') return await vistaIA();
       if (h === '#/terminal') return await vistaTerminal();
+      if (h === '#/agenda') return await vistaAgenda();
       const lista = await cargarLista();
       if (lista[0]) location.hash = '#/p/' + (lista.find(p => p.slug === 'inicio') || lista[0]).slug;
     } catch (e) {
@@ -590,5 +765,6 @@
     const s = await api('GET', '/api/salud').catch(() => null);
     if (s) $('#estado-servidor').textContent = `v${s.version} · ${s.paginas} páginas · ${s.recibos.ok ? 'recibos ✓' : 'recibos ⚠️'}${s.protegido ? ' · 🔒' : ''} · IA ${s.ia.nube ? '☁' : '🏠'} ${s.ia.proveedor}${s.terminal ? ' · ⌨' : ''}`;
     rutear();
+    revisarAvisos();
   })();
 })();

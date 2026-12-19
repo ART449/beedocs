@@ -33,5 +33,6 @@ Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibo
 - `lib/ia.js` — proveedores de IA (ollama, gemini, openai compatible, anthropic).
 - `lib/agente.js` — ciclo del agente (protocolo JSON en texto, máx. 6 pasos).
 - `lib/terminal.js` — ejecutor de comandos con SSE y candados.
+- `lib/agenda.js` — agenda: eventos programados, repetición y motor con reloj inyectable (`datos/agenda.json`).
 - `public/` — interfaz: editor de bloques (`app.js`), Markdown↔bloques (`bloques.js`), bloques Colmena (`widgets.js`), mascota CyberBee × OctoHype (`companion.js`, `mascotas/`).
 - `paginas/` — páginas de ejemplo que se siembran la primera vez.

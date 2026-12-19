@@ -174,3 +174,21 @@ Vista **⌨ Terminal**. Ejecuta comandos con salida en vivo (no es una TTY compl
 - Cada comando deja recibo (`terminal`: comando, carpeta, código de salida, quién).
 - Timeout de 10 min (`BEEDOCS_TERMINAL_TIMEOUT`, en segundos). Guarda máximo 1 MB de salida por proceso.
 - ↑ ↓ recorren el historial. **Matar** termina el proceso.
+
+## 20. Agenda: calendario, BZZ y tareas programadas
+
+Vista **📅 Agenda**. Ves el mes (‹ Hoy ›) y abajo la semana. Arriba dice la zona horaria del servidor (las horas son las del servidor).
+
+- Salen las páginas que tengan la propiedad `fecha` (`YYYY-MM-DD` o `YYYY-MM-DDTHH:MM`). Clic y se abren.
+- **Clic en un día** para programar: título, día, hora y tipo:
+  - **📝 Nota**: solo se ve en el calendario.
+  - **⏰ Recordatorio**: a la hora sale un aviso en BeeDocs (el globito rojo junto a "Agenda") y, si hay INBEEBOX, también al bus.
+  - **🐝 BZZ**: manda al bus INBEEBOX (`POST /channels/<canal>/messages`, firmado con `INBEEBOX_SENDER` y `X-Agent-Key`). Plantillas: **BZZ** (despertar) y **bzZzZzZZ** (quiet: déjenme respirar), o texto libre. Canal default `ops`.
+  - **🤖 Tarea de IA**: a la hora corre el agente con tu prompt y apunta el resultado en la página **agenda-bitacora** (con recibo).
+- Repetir: una vez, diario, días de semana (L–V), semanal (escoges el día) o mensual (escoges el día; si el mes es corto cae al último).
+- **Arrastra** una página o un evento a otro día para moverlo (la hora se queda). Deja recibo.
+- Clic en un evento: lo editas, lo borras o le das **Probar ahorita**.
+
+El servidor revisa cada 30 s. Si estuvo apagado, al arrancar corre **una vez** lo que se venció en las últimas 24 h (marcado "tarde") y lo más viejo solo lo marca "perdido": no hay ráfagas. Sin `INBEEBOX_URL`, un BZZ falla con el error guardado en el evento (lo ves en el aviso), no en silencio. Cada disparo deja recibo `agenda` con el resultado o el error.
+
+El agente también programa: "mañana a las 9 despierta a la Colmena" usa su herramienta `programar`. No puede borrar eventos.

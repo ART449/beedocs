@@ -19,6 +19,7 @@ Gratis para uso personal.
 - IA intercambiable: Ollama local o nube (Gemini, OpenAI compatible, Anthropic), con lista viva de modelos.
 - Agente que actúa sobre tus páginas y orquesta otras sillas por INBEEBOX (no borra, no corre comandos solo).
 - Terminal integrada, apagada por default.
+- Agenda: calendario del mes con páginas con fecha, y BZZ / tareas de IA / recordatorios programados con repetición.
 - Aviso opcional al bus INBEEBOX.
 - Token opcional para escribir.
 
@@ -83,6 +84,10 @@ En la vista IA escoges proveedor y modelo. Siempre te dice dónde van tus datos:
 - **IA local:** tus datos se quedan en tu máquina. No sale nada a Internet ni a ninguna empresa externa — ni siquiera a iArtLabs.
 
 Modo **Agente**: crea, edita y agrega a páginas, y manda encargos por INBEEBOX. No borra ni corre comandos: los propone y tú das clic. La terminal está apagada hasta que pongas `BEEDOCS_TERMINAL=1`. Detalle en [MANUAL.md](MANUAL.md) §17–19.
+
+## Agenda (v0.2)
+
+Vista 📅 Agenda: calendario con tus páginas con `fecha` y eventos programados. Programa **BZZ** (despertar) o **bzZzZzZZ** (quiet) al bus INBEEBOX, tareas de IA que escriben en `agenda-bitacora` y recordatorios con globito de aviso. Repite diario, L–V, semanal o mensual. Se guarda en `datos/agenda.json`. Detalle en [MANUAL.md](MANUAL.md) §20.
 
 ## Estructura
 

@@ -23,6 +23,9 @@ Cero dependencias: solo Node 20+.
 | `recibos` | Recibos de una página o los últimos 200 | no |
 | `verificar_recibos` | Revisa que nadie haya alterado la cadena | no |
 | `preguntar` | La IA configurada en BeeDocs (Ollama local o la nube que escogiste) contesta con tus páginas y cita de cuáles | no |
+| `agenda` | Eventos programados y páginas con `fecha` entre dos días (con la zona del servidor) | no |
+| `programar` | Programa un BZZ, tarea de IA, recordatorio o nota (con repetición) | sí |
+| `cancelar_programado` | Borra un evento con candado: `confirmar` = `CANCELAR <id>`, solo con GO de Art | sí |
 | `salud` | Estado del servidor | no |
 
 ## Variables
@@ -61,4 +64,4 @@ Dale a cada silla su propio `BEEDOCS_QUIEN`, así los recibos dicen quién hizo 
 
 ## Pruebas
 
-`npm test` corre `tests/mcp.test.js`. La prueba levanta un BeeDocs real y le habla al MCP por stdio. Cubre crear, leer, agregar, editar, enlaces, búsqueda, recibos firmados, el candado de borrar, los errores y el token.
+`npm test` corre `tests/mcp.test.js`. La prueba levanta un BeeDocs real y le habla al MCP por stdio. Cubre crear, leer, agregar, editar, enlaces, búsqueda, recibos firmados, el candado de borrar, la agenda (programar, leer y el candado de cancelar), los errores y el token.

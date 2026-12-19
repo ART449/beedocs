@@ -16,6 +16,7 @@
   <nav class="vistas">
     <button data-vista="tabla">▦ Vista tabla</button>
     <button data-vista="grafo">◎ Grafo</button>
+    <button data-vista="agenda">📅 Agenda <span id="badge-agenda" class="badge" hidden></span></button>
     <button data-vista="recibos">🧾 Recibos</button>
     <button data-vista="ia">🐝 Preguntar a la IA</button>
     <button data-vista="terminal">⌨ Terminal</button>
@@ -86,6 +87,19 @@
     </div>
   </section>
 
+  <section id="vista-agenda" hidden>
+    <div class="agenda-cabeza">
+      <h1>📅 Agenda</h1>
+      <div class="agenda-nav"><button type="button" id="ag-ant" class="secundario" aria-label="Mes anterior">‹</button><button type="button" id="ag-hoy" class="secundario">Hoy</button><button type="button" id="ag-sig" class="secundario" aria-label="Mes siguiente">›</button><b id="ag-mes"></b></div>
+      <span id="ag-zona" class="nota"></span>
+    </div>
+    <div id="ag-avisos" class="ag-avisos" hidden></div>
+    <p class="nota">Clic en un día para programar. Arrastra páginas (propiedad <code>fecha</code>) o eventos a otro día para moverlos. <span id="ag-bus"></span></p>
+    <div id="ag-mesgrid" class="ag-mes" role="grid"></div>
+    <h2>Esta semana</h2>
+    <ul id="ag-semana" class="ag-semana"></ul>
+  </section>
+
   <section id="vista-terminal" hidden>
     <h1>⌨ Terminal</h1>
     <p id="term-estado" class="aviso"></p>
@@ -96,6 +110,23 @@
 </main>
 
 <div id="menu-barra" class="menu-barra" hidden></div>
+<dialog id="ag-dialogo" class="ag-dialogo">
+  <form id="ag-form" method="dialog">
+    <h3 id="ag-form-titulo">Programar</h3>
+    <label>Título <input id="ag-titulo" required maxlength="200"></label>
+    <div class="fila"><label>Día <input id="ag-dia" type="date" required></label><label>Hora <input id="ag-hora" type="time" value="09:00" required></label></div>
+    <label>Tipo <select id="ag-tipo"><option value="nota">📝 Nota (solo calendario)</option><option value="recordatorio">⏰ Recordatorio</option><option value="bzz">🐝 BZZ al bus INBEEBOX</option><option value="ia">🤖 Tarea de IA</option></select></label>
+    <div id="ag-bzz-caja" class="fila" hidden>
+      <label>Plantilla <select id="ag-plantilla"><option value="BZZ">BZZ (despertar)</option><option value="bzZzZzZZ">bzZzZzZZ (quiet: déjenme respirar)</option><option value="">Texto libre</option></select></label>
+      <label>Canal <input id="ag-canal" value="ops" maxlength="60"></label>
+    </div>
+    <label id="ag-contenido-caja">Contenido <textarea id="ag-contenido" rows="3"></textarea></label>
+    <div class="fila"><label>Repetir <select id="ag-repetir"><option value="una">Una vez</option><option value="diario">Diario</option><option value="habiles">Días de semana (L–V)</option><option value="semanal">Semanal</option><option value="mensual">Mensual</option></select></label>
+      <label id="ag-diarep-caja" hidden>Día <select id="ag-diarep"></select></label></div>
+    <div id="ag-detalle" class="nota"></div>
+    <div class="fila acciones"><button id="ag-guardar" value="guardar">Guardar</button><button type="button" id="ag-probar" class="secundario" hidden>Probar ahorita</button><button type="button" id="ag-borrar" class="secundario peligro" hidden>Borrar</button><button type="button" id="ag-cerrar" class="secundario">Cerrar</button></div>
+  </form>
+</dialog>
 <script src="/bloques.js"></script>
 <script src="/widgets.js"></script>
 <script src="/app.js"></script>
