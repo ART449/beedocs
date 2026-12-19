@@ -14,7 +14,8 @@ QUE="${1:-escritorio}"
 
 escritorio() {
   OLLAMA_URL=http://127.0.0.1:9 npm test   # sin tocar tu Ollama real
-  npx -y @yao-pkg/pkg . -t "$NODO-linux-x64,$NODO-win-x64,$NODO-macos-x64,$NODO-macos-arm64" --out-path dist
+  npm install --prefix "$BUILD/herramientas" --no-save --no-package-lock --silent @yao-pkg/pkg   # solo herramienta de build
+  "$BUILD/herramientas/node_modules/.bin/pkg" . -t "$NODO-linux-x64,$NODO-win-x64,$NODO-macos-x64,$NODO-macos-arm64" --no-bytecode --public --out-path dist
   echo "Listo: dist/ (macOS va sin firmar: ver MANUAL.md)"
 }
 
