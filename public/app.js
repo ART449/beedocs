@@ -1,0 +1,432 @@
+// © 2026 iArtLabs / Javier Arturo Torres Casillas
+// BeeDocs — interfaz: editor de bloques, propiedades, vista tabla, grafo, recibos e IA.
+'use strict';
+(function () {
+  const $ = s => document.querySelector(s);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const TOKEN_KEY = 'beedocs.token';
+  let token = '';
+  try { token = localStorage.getItem(TOKEN_KEY) || ''; } catch { /* sin almacenamiento */ }
+
+  async function api(metodo, ruta, cuerpo) {
+    const r = await fetch(ruta, {
+      method: metodo,
+      headers: { 'Content-Type': 'application/json', 'X-BeeDocs-Quien': 'navegador', ...(token ? { 'X-BeeDocs-Token': token } : {}) },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+    });
+    const j = await r.json().catch(() => ({}));
+    if (r.status === 401) {
+      const t = prompt('Este BeeDocs pide token para escribir. Pégalo aquí:');
+      if (t) { token = t; try { localStorage.setItem(TOKEN_KEY, t); } catch { /* ok */ } return api(metodo, ruta, cuerpo); }
+    }
+    if (!r.ok) throw new Error(j.error || r.statusText);
+    return j;
+  }
+
+  // ---------- Inline: **negrita**, *itálica*, `código`, [[enlace]], [texto](https://…)
+  function inline(texto) {
+    let h = esc(texto);
+    h = h.replace(/`([^`]+)`/g, '<code>$1</code>');
+    h = h.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
+    h = h.replace(/(^|[^*])\*([^*]+)\*/g, '$1<i>$2</i>');
+    h = h.replace(/\[\[([a-z0-9-]+)(?:\|([^\]]+))?\]\]/g, (m, s, t) => `<a href="#/p/${s}" data-interno="${s}">${t || s}</a>`);
+    h = h.replace(/\[([^\]]+)\]\((https?:\/\/[^)\s]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>');
+    return h;
+  }
+
+  // ---------- Estado
+  let pagina = null;     // página abierta
+  let bloques = [];      // modelo de bloques
+  let timer = null;
+
+  const TIPOS_MENU = [
+    ['parrafo', 'Texto', 'Párrafo normal'], ['h1', 'Título 1', 'Encabezado grande'], ['h2', 'Título 2', 'Encabezado medio'],
+    ['h3', 'Título 3', 'Encabezado chico'], ['vineta', 'Lista', 'Viñetas'], ['numero', 'Lista numerada', '1. 2. 3.'],
+    ['tarea', 'Tarea', 'Casilla para palomear'], ['cita', 'Cita', 'Texto resaltado'], ['tabla', 'Tabla', 'Celdas editables'],
+    ['codigo', 'Código', 'Bloque de código'], ['widget', 'Bloque Colmena', 'Tarjeta, checklist, estado…'], ['separador', 'Separador', 'Línea divisoria'],
+  ];
+  const AYUDA = { parrafo: 'Escribe, o "/" para bloques', h1: 'Título 1', h2: 'Título 2', h3: 'Título 3', vineta: 'Lista', numero: 'Lista', tarea: 'Tarea', cita: 'Cita' };
+
+  // ---------- Lista lateral
+  async function cargarLista() {
+    const paginas = await api('GET', '/api/paginas');
+    $('#lista').innerHTML = paginas.map(p => `<li><button data-slug="${esc(p.slug)}" class="${pagina && pagina.slug === p.slug ? 'activa' : ''}">${esc(p.icono || '📄')} ${esc(p.titulo)}</button></li>`).join('');
+    return paginas;
+  }
+
+  // ---------- Página
+  async function abrir(slug) {
+    pagina = await api('GET', '/api/paginas/' + slug);
+    bloques = BeeBloques.aBloques(pagina.cuerpo);
+    if (!bloques.length) bloques.push({ tipo: 'parrafo', texto: '' });
+    mostrar('pagina');
+    $('#icono').value = pagina.icono || '📄';
+    $('#titulo').value = pagina.titulo || '';
+    pintarPropiedades();
+    pintarBloques();
+    pintarRetro();
+    $('#guardado').textContent = pagina.recibos?.[0] ? `Último recibo #${pagina.recibos[0].n} · ${pagina.recibos[0].hash.slice(0, 10)}` : '';
+    document.querySelectorAll('#lista button').forEach(b => b.classList.toggle('activa', b.dataset.slug === slug));
+  }
+
+  const PROPS_FIJAS = ['categoria', 'estado', 'dueno', 'fecha'];
+  const OCULTAS = new Set(['slug', 'titulo', 'icono', 'cuerpo', 'creado', 'actualizado', 'retroenlaces', 'recibos']);
+  function pintarPropiedades() {
+    const claves = [...new Set([...PROPS_FIJAS, ...Object.keys(pagina).filter(k => !OCULTAS.has(k))])];
+    $('#propiedades').innerHTML = claves.map(k => `<label for="prop-${k}">${esc(k)}</label><input id="prop-${k}" data-prop="${esc(k)}" value="${esc(pagina[k] ?? '')}" placeholder="vacío">`).join('')
+      + '<button class="agregar-prop" id="agregar-prop">＋ Agregar propiedad</button>';
+  }
+
+  function pintarRetro() {
+    const r = pagina.retroenlaces || [];
+    $('#retro').innerHTML = r.length ? 'Enlazan aquí: ' + r.map(p => `<a data-interno="${esc(p.slug)}">${esc(p.icono || '📄')} ${esc(p.titulo)}</a>`).join('') : '';
+  }
+
+  function nodoBloque(b, i) {
+    const el = document.createElement('div');
+    el.className = 'bloque' + (b.tipo === 'tarea' && b.hecha ? ' hecha' : '');
+    el.dataset.tipo = b.tipo; el.dataset.i = i;
+    const asa = `<span class="asa" draggable="true" title="Arrastra para mover">⋮⋮</span>`;
+    if (b.tipo === 'separador') { el.innerHTML = asa + '<hr>'; return el; }
+    if (b.tipo === 'codigo') {
+      el.innerHTML = asa + `<textarea class="codigo" spellcheck="false" placeholder="código…">${esc(b.texto)}</textarea>`;
+      return el;
+    }
+    if (b.tipo === 'widget') {
+      el.innerHTML = asa + `<div class="widget"><div class="vista-widget">${BeeWidgets.render(b.texto || '{}')}</div>
+        <div class="widget-acciones"><button data-accion="editar-widget">Editar JSON</button></div>
+        <textarea class="codigo" hidden spellcheck="false">${esc(b.texto)}</textarea></div>`;
+      return el;
+    }
+    if (b.tipo === 'tabla') {
+      const filas = b.filas && b.filas.length ? b.filas : [['Columna 1', 'Columna 2'], ['', '']];
+      b.filas = filas;
+      el.innerHTML = asa + `<div class="tabla-bloque"><table>${filas.map((f, r) => `<tr>${f.map((c, k) => `<${r ? 'td' : 'th'}><input data-r="${r}" data-k="${k}" value="${esc(c)}"></${r ? 'td' : 'th'}>`).join('')}</tr>`).join('')}</table>
+        <div class="tabla-acciones"><button data-accion="fila">＋ fila</button><button data-accion="columna">＋ columna</button><button data-accion="quitar-fila">− fila</button><button data-accion="quitar-columna">− columna</button></div></div>`;
+      return el;
+    }
+    let prefijo = '';
+    if (b.tipo === 'tarea') prefijo = `<input type="checkbox" ${b.hecha ? 'checked' : ''} aria-label="hecha">`;
+    if (b.tipo === 'vineta') prefijo = '<span class="marcador">•</span>';
+    if (b.tipo === 'numero') {
+      let n = 1;
+      for (let j = i - 1; j >= 0 && bloques[j].tipo === 'numero'; j--) n++;
+      prefijo = `<span class="marcador">${n}.</span>`;
+    }
+    el.innerHTML = asa + prefijo + `<div class="contenido" contenteditable="true" data-ayuda="${AYUDA[b.tipo] || ''}">${inline(b.texto)}</div>`;
+    return el;
+  }
+
+  function pintarBloques(enfocar) {
+    const cont = $('#bloques');
+    cont.innerHTML = '';
+    bloques.forEach((b, i) => cont.appendChild(nodoBloque(b, i)));
+    if (enfocar != null) {
+      const el = cont.children[enfocar]?.querySelector('.contenido, textarea, input');
+      if (el) { el.focus(); if (el.isContentEditable) colocarAlFinal(el); }
+    }
+  }
+
+  function colocarAlFinal(el) {
+    const r = document.createRange(); r.selectNodeContents(el); r.collapse(false);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+
+  // ---------- Guardado con recibo
+  function programarGuardado() {
+    $('#guardado').textContent = 'Cambios sin guardar…';
+    clearTimeout(timer);
+    timer = setTimeout(guardar, 1200);
+  }
+
+  async function guardar() {
+    if (!pagina) return;
+    clearTimeout(timer);
+    const props = {};
+    document.querySelectorAll('[data-prop]').forEach(i => { props[i.dataset.prop] = i.value; });
+    try {
+      const r = await api('PUT', '/api/paginas/' + pagina.slug, { ...props, titulo: $('#titulo').value.trim() || 'Sin título', icono: $('#icono').value || '📄', cuerpo: BeeBloques.aMarkdown(bloques) });
+      Object.assign(pagina, r);
+      $('#guardado').textContent = `Guardado · recibo #${r.recibo.n} · ${r.recibo.hash.slice(0, 10)}`;
+      cargarLista();
+    } catch (e) {
+      $('#guardado').innerHTML = `<span class="error">No se guardó: ${esc(e.message)}</span>`;
+    }
+  }
+
+  // ---------- Eventos del editor
+  const cont = () => $('#bloques');
+  const indiceDe = el => Number(el.closest('.bloque')?.dataset.i);
+
+  document.addEventListener('focusin', e => {
+    if (e.target.classList?.contains('contenido')) e.target.textContent = bloques[indiceDe(e.target)]?.texto ?? '';
+  });
+  document.addEventListener('focusout', e => {
+    if (e.target.classList?.contains('contenido')) {
+      const i = indiceDe(e.target);
+      if (bloques[i]) e.target.innerHTML = inline(bloques[i].texto);
+    }
+  });
+
+  $('#bloques').addEventListener('input', e => {
+    const t = e.target; const i = indiceDe(t); const b = bloques[i];
+    if (!b) return;
+    if (t.classList.contains('contenido')) {
+      b.texto = t.textContent;
+      // Atajos markdown al inicio del bloque
+      const atajos = [[/^# $/, 'h1'], [/^## $/, 'h2'], [/^### $/, 'h3'], [/^[-*] $/, 'vineta'], [/^1\. $/, 'numero'], [/^\[\] $/, 'tarea'], [/^> $/, 'cita']];
+      for (const [re, tipo] of atajos) if (b.tipo === 'parrafo' && re.test(b.texto)) { b.tipo = tipo; b.texto = ''; pintarBloques(i); break; }
+      if (b.texto === '/') abrirMenu(t, i); else cerrarMenu();
+    } else if (t.matches('.tabla-bloque input')) {
+      b.filas[+t.dataset.r][+t.dataset.k] = t.value;
+    } else if (t.matches('textarea.codigo')) {
+      b.texto = t.value;
+      if (b.tipo === 'widget') t.closest('.widget').querySelector('.vista-widget').innerHTML = BeeWidgets.render(t.value);
+    }
+    programarGuardado();
+  });
+
+  $('#bloques').addEventListener('change', e => {
+    if (e.target.type === 'checkbox') {
+      const i = indiceDe(e.target); bloques[i].hecha = e.target.checked;
+      e.target.closest('.bloque').classList.toggle('hecha', e.target.checked);
+      programarGuardado();
+    }
+  });
+
+  $('#bloques').addEventListener('click', e => {
+    const interno = e.target.closest('[data-interno]');
+    if (interno && !e.target.closest('[contenteditable]:focus')) { e.preventDefault(); location.hash = '#/p/' + interno.dataset.interno; return; }
+    const acc = e.target.dataset.accion; if (!acc) return;
+    const i = indiceDe(e.target); const b = bloques[i];
+    if (acc === 'editar-widget') { const ta = e.target.closest('.widget').querySelector('textarea'); ta.hidden = !ta.hidden; return; }
+    if (acc === 'fila') b.filas.push(b.filas[0].map(() => ''));
+    if (acc === 'columna') b.filas.forEach((f, r) => f.push(r ? '' : 'Columna ' + (f.length + 1)));
+    if (acc === 'quitar-fila' && b.filas.length > 1) b.filas.pop();
+    if (acc === 'quitar-columna' && b.filas[0].length > 1) b.filas.forEach(f => f.pop());
+    pintarBloques(); programarGuardado();
+  });
+
+  $('#bloques').addEventListener('keydown', e => {
+    const t = e.target; if (!t.classList.contains('contenido')) return;
+    const i = indiceDe(t);
+    if (!$('#menu-barra').hidden && ['ArrowDown', 'ArrowUp', 'Enter', 'Escape'].includes(e.key)) { navegarMenu(e); return; }
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      const b = bloques[i];
+      const sel = getSelection(); const pos = sel.rangeCount ? posicionCursor(t) : b.texto.length;
+      const resto = b.texto.slice(pos); b.texto = b.texto.slice(0, pos);
+      const sigueLista = ['vineta', 'numero', 'tarea'].includes(b.tipo) && (b.texto || resto);
+      if (['vineta', 'numero', 'tarea'].includes(b.tipo) && !b.texto && !resto) { b.tipo = 'parrafo'; pintarBloques(i); programarGuardado(); return; }
+      bloques.splice(i + 1, 0, { tipo: sigueLista ? b.tipo : 'parrafo', texto: resto, hecha: false });
+      pintarBloques(i + 1); programarGuardado();
+    } else if (e.key === 'Backspace' && posicionCursor(t) === 0 && getSelection().isCollapsed) {
+      const b = bloques[i];
+      if (b.tipo !== 'parrafo') { e.preventDefault(); b.tipo = 'parrafo'; pintarBloques(i); programarGuardado(); return; }
+      if (i > 0 && ['parrafo', 'h1', 'h2', 'h3', 'vineta', 'numero', 'tarea', 'cita'].includes(bloques[i - 1].tipo)) {
+        e.preventDefault();
+        const prev = bloques[i - 1]; const largo = prev.texto.length;
+        prev.texto += b.texto; bloques.splice(i, 1); pintarBloques(i - 1);
+        const el = cont().children[i - 1].querySelector('.contenido'); el.textContent = prev.texto; ponerCursor(el, largo);
+        programarGuardado();
+      }
+    } else if (e.key === 'ArrowUp' && posicionCursor(t) === 0 && i > 0) {
+      const el = cont().children[i - 1]?.querySelector('.contenido'); if (el) { e.preventDefault(); el.focus(); colocarAlFinal(el); }
+    } else if (e.key === 'ArrowDown' && posicionCursor(t) === t.textContent.length && i < bloques.length - 1) {
+      const el = cont().children[i + 1]?.querySelector('.contenido'); if (el) { e.preventDefault(); el.focus(); }
+    }
+  });
+
+  // Pegar como texto plano
+  $('#bloques').addEventListener('paste', e => {
+    if (!e.target.classList?.contains('contenido')) return;
+    e.preventDefault();
+    document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
+  });
+
+  function posicionCursor(el) {
+    const s = getSelection(); if (!s.rangeCount) return 0;
+    const r = s.getRangeAt(0).cloneRange(); r.selectNodeContents(el); r.setEnd(s.getRangeAt(0).endContainer, s.getRangeAt(0).endOffset);
+    return r.toString().length;
+  }
+  function ponerCursor(el, pos) {
+    el.focus();
+    const nodo = el.firstChild || el; const r = document.createRange();
+    r.setStart(nodo, Math.min(pos, (nodo.textContent || '').length)); r.collapse(true);
+    const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+  }
+
+  // Arrastrar para reordenar
+  let arrastre = null;
+  $('#bloques').addEventListener('dragstart', e => { if (e.target.classList.contains('asa')) arrastre = indiceDe(e.target); });
+  $('#bloques').addEventListener('dragover', e => { if (arrastre != null) e.preventDefault(); });
+  $('#bloques').addEventListener('drop', e => {
+    if (arrastre == null) return;
+    e.preventDefault();
+    const destino = indiceDe(e.target); if (Number.isNaN(destino)) { arrastre = null; return; }
+    const [b] = bloques.splice(arrastre, 1); bloques.splice(destino, 0, b); arrastre = null;
+    pintarBloques(); programarGuardado();
+  });
+
+  // ---------- Menú "/"
+  let menuIdx = 0, menuBloque = -1;
+  function abrirMenu(el, i) {
+    menuBloque = i; menuIdx = 0;
+    const m = $('#menu-barra'); const r = el.getBoundingClientRect();
+    m.style.left = r.left + 'px'; m.style.top = Math.min(r.bottom + 4, innerHeight - 330) + 'px';
+    m.innerHTML = TIPOS_MENU.map(([t, n, d], k) => `<button data-tipo="${t}" class="${k ? '' : 'sel'}">${n}<small>${d}</small></button>`).join('');
+    m.hidden = false;
+  }
+  function cerrarMenu() { $('#menu-barra').hidden = true; }
+  function elegirTipo(tipo) {
+    const b = bloques[menuBloque]; if (!b) return;
+    b.tipo = tipo; b.texto = '';
+    if (tipo === 'tabla') b.filas = [['Columna 1', 'Columna 2'], ['', '']];
+    if (tipo === 'widget') b.texto = BeeWidgets.ejemplo();
+    if (tipo === 'separador') bloques.splice(menuBloque + 1, 0, { tipo: 'parrafo', texto: '' });
+    cerrarMenu(); pintarBloques(menuBloque); programarGuardado();
+  }
+  function navegarMenu(e) {
+    e.preventDefault();
+    const btns = [...$('#menu-barra').children];
+    if (e.key === 'Escape') return cerrarMenu();
+    if (e.key === 'Enter') return elegirTipo(btns[menuIdx].dataset.tipo);
+    menuIdx = (menuIdx + (e.key === 'ArrowDown' ? 1 : -1) + btns.length) % btns.length;
+    btns.forEach((b, k) => b.classList.toggle('sel', k === menuIdx));
+    btns[menuIdx].scrollIntoView({ block: 'nearest' });
+  }
+  $('#menu-barra').addEventListener('mousedown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); elegirTipo(b.dataset.tipo); } });
+
+  // ---------- Encabezado y propiedades
+  $('#titulo').addEventListener('input', programarGuardado);
+  $('#icono').addEventListener('input', programarGuardado);
+  $('#propiedades').addEventListener('input', programarGuardado);
+  $('#propiedades').addEventListener('click', e => {
+    if (e.target.id !== 'agregar-prop') return;
+    const nombre = (prompt('Nombre de la propiedad (sin espacios, ej. prioridad):') || '').toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 30);
+    if (!nombre || !/^[a-z_]/.test(nombre)) return;
+    pagina[nombre] = ''; pintarPropiedades(); $('#prop-' + nombre)?.focus();
+  });
+  $('#retro').addEventListener('click', e => { const a = e.target.closest('[data-interno]'); if (a) location.hash = '#/p/' + a.dataset.interno; });
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); guardar(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); $('#busqueda').focus(); }
+  });
+
+  // ---------- Nueva página
+  $('#nueva').addEventListener('click', async () => {
+    const titulo = prompt('Título de la página nueva:', 'Página nueva');
+    if (!titulo) return;
+    const p = await api('POST', '/api/paginas', { titulo, icono: '📄', categoria: 'general', cuerpo: '' });
+    await cargarLista();
+    location.hash = '#/p/' + p.slug;
+  });
+
+  $('#lista').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/p/' + b.dataset.slug; });
+
+  // ---------- Búsqueda
+  let tBusq = null;
+  $('#busqueda').addEventListener('input', () => {
+    clearTimeout(tBusq);
+    tBusq = setTimeout(async () => {
+      const q = $('#busqueda').value.trim(); const box = $('#resultados');
+      if (!q) { box.hidden = true; return; }
+      const r = await api('GET', '/api/buscar?q=' + encodeURIComponent(q));
+      box.innerHTML = r.length ? r.map(x => `<a href="#/p/${esc(x.slug)}">${esc(x.icono || '📄')} ${esc(x.titulo)}<small>${esc(x.fragmento)}</small></a>`).join('') : '<a>Sin resultados</a>';
+      box.hidden = false;
+    }, 200);
+  });
+  $('#resultados').addEventListener('click', () => { $('#resultados').hidden = true; $('#busqueda').value = ''; });
+
+  // ---------- Vistas
+  function mostrar(v) {
+    ['pagina', 'tabla', 'grafo', 'recibos', 'ia'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
+  }
+  document.querySelector('.vistas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/' + b.dataset.vista; });
+
+  let ordenCol = 'actualizado', ordenAsc = false, vistaDatos = null;
+  async function vistaTabla() {
+    if (pagina) await guardar();
+    pagina = null; mostrar('tabla');
+    vistaDatos = await api('GET', '/api/vista');
+    $('#filtro-cat').innerHTML = '<option value="">Todas</option>' + vistaDatos.categorias.map(c => `<option>${esc(c)}</option>`).join('');
+    pintarTabla();
+  }
+  function pintarTabla() {
+    const cat = $('#filtro-cat').value; const txt = $('#filtro-texto').value.toLowerCase();
+    const orden = ['icono', 'titulo', 'categoria', 'estado', 'dueno', 'fecha'];
+    const cols = [...orden.filter(c => vistaDatos.columnas.includes(c)), ...vistaDatos.columnas.filter(c => !orden.includes(c))];
+    const filas = vistaDatos.filas.filter(f => (!cat || f.categoria === cat) && (!txt || JSON.stringify(f).toLowerCase().includes(txt)))
+      .sort((a, b) => String(a[ordenCol] ?? '').localeCompare(String(b[ordenCol] ?? ''), 'es', { numeric: true }) * (ordenAsc ? 1 : -1));
+    $('#tabla-db').innerHTML = `<thead><tr>${cols.map(c => `<th data-col="${esc(c)}">${esc(c)}${c === ordenCol ? (ordenAsc ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>`
+      + `<tbody>${filas.map(f => `<tr data-slug="${esc(f.slug)}">${cols.map(c => `<td>${esc(c === 'actualizado' || c === 'creado' ? String(f[c] || '').slice(0, 16).replace('T', ' ') : f[c])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+  }
+  $('#filtro-cat').addEventListener('change', pintarTabla);
+  $('#filtro-texto').addEventListener('input', pintarTabla);
+  $('#tabla-db').addEventListener('click', e => {
+    const th = e.target.closest('th'); if (th) { ordenAsc = ordenCol === th.dataset.col ? !ordenAsc : true; ordenCol = th.dataset.col; return pintarTabla(); }
+    const tr = e.target.closest('tr[data-slug]'); if (tr) location.hash = '#/p/' + tr.dataset.slug;
+  });
+
+  async function vistaGrafo() {
+    if (pagina) await guardar();
+    pagina = null; mostrar('grafo');
+    const { nodos, aristas } = await api('GET', '/api/grafo');
+    const W = 800, H = 560, cx = W / 2, cy = H / 2, rad = Math.min(W, H) / 2 - 70;
+    const pos = {};
+    nodos.forEach((n, k) => { const a = (k / Math.max(nodos.length, 1)) * Math.PI * 2 - Math.PI / 2; pos[n.id] = [cx + rad * Math.cos(a), cy + rad * Math.sin(a)]; });
+    $('#grafo').innerHTML = aristas.map(a => `<line x1="${pos[a.de][0]}" y1="${pos[a.de][1]}" x2="${pos[a.a][0]}" y2="${pos[a.a][1]}"/>`).join('')
+      + nodos.map(n => `<g data-slug="${esc(n.id)}"><circle cx="${pos[n.id][0]}" cy="${pos[n.id][1]}" r="9"/><text x="${pos[n.id][0] + 12}" y="${pos[n.id][1] + 4}">${esc((n.icono || '') + ' ' + n.titulo)}</text></g>`).join('');
+  }
+  $('#grafo').addEventListener('click', e => { const g = e.target.closest('g[data-slug]'); if (g) location.hash = '#/p/' + g.dataset.slug; });
+
+  async function vistaRecibos() {
+    if (pagina) await guardar();
+    pagina = null; mostrar('recibos');
+    const [v, lista] = await Promise.all([api('GET', '/api/recibos/verificar'), api('GET', '/api/recibos')]);
+    $('#verificacion').innerHTML = v.ok ? `✅ Cadena íntegra: ${v.total} recibos, ninguno alterado.` : `<span class="error">⚠️ Cadena rota en el recibo #${v.roto_en}. Alguien editó el historial.</span>`;
+    $('#tabla-recibos').innerHTML = '<tr><th>#</th><th>Fecha</th><th>Acción</th><th>Página</th><th>Quién</th><th>Hash</th></tr>'
+      + lista.map(r => `<tr><td>${r.n}</td><td>${esc(r.fecha.slice(0, 19).replace('T', ' '))}</td><td>${esc(r.accion)}</td><td><a href="#/p/${esc(r.slug)}">${esc(r.slug)}</a></td><td>${esc(r.quien)}</td><td><code>${esc(r.hash.slice(0, 12))}</code></td></tr>`).join('');
+  }
+
+  async function vistaIA() {
+    if (pagina) await guardar();
+    pagina = null; mostrar('ia'); $('#pregunta').focus();
+  }
+  $('#form-ia').addEventListener('submit', async e => {
+    e.preventDefault();
+    const q = $('#pregunta').value.trim(); if (!q) return;
+    $('#respuesta-ia').textContent = 'Pensando con tus páginas…';
+    try {
+      const r = await api('POST', '/api/preguntar', { pregunta: q });
+      $('#respuesta-ia').innerHTML = inline(r.respuesta) + `<p class="nota">Modelo: ${esc(r.modelo)} · Fuentes: ${r.fuentes.map(s => `<a href="#/p/${esc(s)}">${esc(s)}</a>`).join(', ') || 'ninguna'}</p>`;
+    } catch (err) {
+      $('#respuesta-ia').innerHTML = `<span class="error">${esc(err.message)}</span>`;
+    }
+  });
+
+  // ---------- Rutas
+  async function rutear() {
+    const h = location.hash;
+    try {
+      if (h.startsWith('#/p/')) { if (pagina && pagina.slug !== h.slice(4)) await guardar(); return await abrir(h.slice(4)); }
+      if (h === '#/tabla') return await vistaTabla();
+      if (h === '#/grafo') return await vistaGrafo();
+      if (h === '#/recibos') return await vistaRecibos();
+      if (h === '#/ia') return await vistaIA();
+      const lista = await cargarLista();
+      if (lista[0]) location.hash = '#/p/' + (lista.find(p => p.slug === 'inicio') || lista[0]).slug;
+    } catch (e) {
+      mostrar('pagina'); $('#bloques').innerHTML = `<p class="error">${esc(e.message)}</p>`;
+    }
+  }
+  addEventListener('hashchange', rutear);
+  addEventListener('beforeunload', () => { if (timer && pagina) navigator.sendBeacon?.('/api/noop'); });
+
+  (async () => {
+    await cargarLista();
+    const s = await api('GET', '/api/salud').catch(() => null);
+    if (s) $('#estado-servidor').textContent = `v${s.version} · ${s.paginas} páginas · ${s.recibos.ok ? 'recibos ✓' : 'recibos ⚠️'}${s.protegido ? ' · 🔒' : ''}`;
+    rutear();
+  })();
+})();
