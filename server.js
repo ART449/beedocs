@@ -235,7 +235,7 @@ const servidor = http.createServer(async (req, res) => {
 
 function abrirNavegador(url) {
   const { spawn } = require('node:child_process');
-  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]]
+  const [cmd, args] = process.platform === 'win32' ? ['explorer.exe', [url]]
     : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
   try { spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* sin navegador: no pasa nada */ }
 }
