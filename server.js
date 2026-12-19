@@ -14,7 +14,11 @@ const { Recibos } = require('./lib/recibos');
 
 const VERSION = '0.1.0';
 const RAIZ = __dirname;
-const DATOS = path.resolve(process.env.BEEDOCS_DATOS || path.join(RAIZ, 'datos'));
+// Empaquetado (pkg): los assets viven en el snapshot (solo lectura) y los datos
+// van en "BeeDocs-datos" junto al ejecutable, que sí es escribible.
+const EMPAQUETADO = Boolean(process.pkg);
+const DATOS_DEFECTO = EMPAQUETADO ? path.join(path.dirname(process.execPath), 'BeeDocs-datos') : path.join(RAIZ, 'datos');
+const DATOS = path.resolve(process.env.BEEDOCS_DATOS || DATOS_DEFECTO);
 const PUERTO = Number(process.env.BEEDOCS_PUERTO || 3880);
 const HOST = process.env.BEEDOCS_HOST || '127.0.0.1';
 const TOKEN = process.env.BEEDOCS_TOKEN || '';
@@ -25,6 +29,7 @@ const INBEEBOX_CANAL = process.env.INBEEBOX_CANAL || 'ops';
 const INBEEBOX_SENDER = process.env.INBEEBOX_SENDER || 'BEEDOCS';
 const INBEEBOX_KEY = process.env.INBEEBOX_KEY || '';
 
+fs.mkdirSync(path.join(DATOS, 'paginas'), { recursive: true });
 const almacen = new Almacen(path.join(DATOS, 'paginas'));
 const recibos = new Recibos(path.join(DATOS, 'recibos.jsonl'));
 let indice = crearIndice(almacen.listar());
@@ -228,11 +233,19 @@ const servidor = http.createServer(async (req, res) => {
   }
 });
 
+function abrirNavegador(url) {
+  const { spawn } = require('node:child_process');
+  const [cmd, args] = process.platform === 'win32' ? ['cmd', ['/c', 'start', '""', url]]
+    : process.platform === 'darwin' ? ['open', [url]] : ['xdg-open', [url]];
+  try { spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* sin navegador: no pasa nada */ }
+}
+
 if (require.main === module) {
   servidor.listen(PUERTO, HOST, () => {
     console.log(`🐝 BeeDocs ${VERSION} en http://${HOST}:${PUERTO}`);
     console.log(`   datos: ${DATOS}`);
     console.log(`   IA: ${OLLAMA_URL} (${MODELO}) · INBEEBOX: ${INBEEBOX_URL || 'apagado'} · token: ${TOKEN ? 'sí' : 'no'}`);
+    if (EMPAQUETADO && process.env.BEEDOCS_NO_NAVEGADOR !== '1') abrirNavegador(`http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PUERTO}`);
   });
 }
 

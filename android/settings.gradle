@@ -1,0 +1,5 @@
+// © 2026 iArtLabs / Javier Arturo Torres Casillas
+pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
+dependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }
+rootProject.name = 'BeeDocs'
+include ':app'
