@@ -500,6 +500,13 @@ if (require.main === module) {
     console.log(`   terminal: ${mt ? 'apagada/bloqueada' : 'PRENDIDA'}`);
     if (EMPAQUETADO && process.env.BEEDOCS_NO_NAVEGADOR !== '1') abrirNavegador(`http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PUERTO}`);
   });
+  // BEEDOCS_HOST_EXTRA: direcciones extra (separadas por coma) con el mismo servidor,
+  // p.ej. HOST = IP de Tailscale y EXTRA = 127.0.0.1 para seguir entrando local en la misma máquina.
+  for (const extra of String(process.env.BEEDOCS_HOST_EXTRA || '').split(',').map(s => s.trim()).filter(h => h && h !== HOST)) {
+    const otro = http.createServer(servidor.listeners('request')[0]);
+    otro.on('error', e => console.log(`   (no pude escuchar también en ${extra}:${PUERTO}: ${e.code || e.message})`));
+    otro.listen(PUERTO, extra, () => console.log(`   también en http://${extra}:${PUERTO}`));
+  }
 }
 
 module.exports = { servidor, almacen, recibos, ia, terminal, agenda };

@@ -89,6 +89,8 @@ BEEDOCS_TOKEN=mi-token ./arrancar.sh
 
 En Windows: `set BEEDOCS_TOKEN=mi-token` antes de `arrancar.bat`. El navegador te lo pide al guardar. Si abres BeeDocs a la red (`BEEDOCS_HOST=0.0.0.0`), usa token.
 
+Para escuchar en Tailscale y además local en la misma máquina: `BEEDOCS_HOST=<tu IP de Tailscale>` y `BEEDOCS_HOST_EXTRA=127.0.0.1`.
+
 ## 14. Editar en VS Code
 
 Tus páginas están en `datos/paginas/*.md`. Ábrelas en VS Code. El formato:
