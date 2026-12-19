@@ -19,6 +19,7 @@ Tu propio Notion. Todo vive en archivos Markdown en tu máquina.
 ## Empieza aquí
 
 - [[manual-rapido]]: resumen de atajos y bloques.
+- [[guia-para-agentes]]: cómo poner a tus agentes de IA a trabajar alineados.
 - [[reglas-de-las-sillas]]: las reglas para agentes y humanos.
 - [[ejemplo-bloques]]: bloques colmena-ui de muestra.
 
