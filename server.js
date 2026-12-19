@@ -11,8 +11,11 @@ const path = require('node:path');
 const { Almacen, slugify, esSlugValido, enlacesDe } = require('./lib/store');
 const { crearIndice, buscar } = require('./lib/buscar');
 const { Recibos } = require('./lib/recibos');
+const { IA } = require('./lib/ia');
+const { correrAgente } = require('./lib/agente');
+const { Terminal, candado: candadoTerminal } = require('./lib/terminal');
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const RAIZ = __dirname;
 // Empaquetado (pkg): los assets viven en el snapshot (solo lectura) y los datos
 // van en "BeeDocs-datos" junto al ejecutable, que sí es escribible.
@@ -28,10 +31,13 @@ const INBEEBOX_URL = (process.env.INBEEBOX_URL || '').replace(/\/$/, '');
 const INBEEBOX_CANAL = process.env.INBEEBOX_CANAL || 'ops';
 const INBEEBOX_SENDER = process.env.INBEEBOX_SENDER || 'BEEDOCS';
 const INBEEBOX_KEY = process.env.INBEEBOX_KEY || '';
+const TERMINAL_ACTIVA = process.env.BEEDOCS_TERMINAL === '1';
+const TERMINAL_TIMEOUT_S = Number(process.env.BEEDOCS_TERMINAL_TIMEOUT) > 0 ? Number(process.env.BEEDOCS_TERMINAL_TIMEOUT) : 600;
 
 fs.mkdirSync(path.join(DATOS, 'paginas'), { recursive: true });
 const almacen = new Almacen(path.join(DATOS, 'paginas'));
 const recibos = new Recibos(path.join(DATOS, 'recibos.jsonl'));
+const ia = new IA({ datos: DATOS, ollamaUrl: OLLAMA_URL, modeloOllama: MODELO });
 let indice = crearIndice(almacen.listar());
 const reindexar = () => { indice = crearIndice(almacen.listar()); };
 
@@ -47,7 +53,7 @@ const reindexar = () => { indice = crearIndice(almacen.listar()); };
   reindexar();
 })();
 
-const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json' };
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.gif': 'image/gif', '.png': 'image/png' };
 
 function enviar(res, status, cuerpo, tipo = 'application/json; charset=utf-8') {
   const datos = typeof cuerpo === 'string' || Buffer.isBuffer(cuerpo) ? cuerpo : JSON.stringify(cuerpo);
@@ -106,24 +112,108 @@ async function preguntarIA(pregunta) {
     return `### ${p.titulo} (/${p.slug})\n${String(p.cuerpo).slice(0, 2500)}`;
   }).join('\n\n');
   const sistema = 'Eres la IA de BeeDocs (iArtLabs). Contestas en español, directo, usando SOLO las páginas que te paso. Si no está en las páginas, dilo. Cita las páginas como [[slug]].';
-  const r = await fetch(`${OLLAMA_URL}/api/chat`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: MODELO, stream: false,
-      messages: [{ role: 'system', content: sistema }, { role: 'user', content: `Páginas:\n${contexto || '(ninguna coincide)'}\n\nPregunta: ${pregunta}` }],
-    }),
-    signal: AbortSignal.timeout(120000),
-  });
-  if (!r.ok) throw Object.assign(new Error(`Ollama respondió ${r.status}`), { status: 502 });
-  const j = await r.json();
-  return { respuesta: j.message?.content || '', modelo: MODELO, fuentes: hits.map(h => h.slug) };
+  const r = await ia.chat({ sistema, mensajes: [{ role: 'user', content: `Páginas:\n${contexto || '(ninguna coincide)'}\n\nPregunta: ${pregunta}` }] });
+  return { respuesta: r.texto, proveedor: r.proveedor, modelo: r.modelo, nube: ia.esNube(r), fuentes: hits.map(h => h.slug) };
+}
+
+// ---------- INBEEBOX (bus de la Colmena)
+async function inbeebox(metodo, ruta, cuerpo) {
+  if (!INBEEBOX_URL) throw new Error('INBEEBOX_URL no está configurado');
+  let r;
+  try {
+    r = await fetch(`${INBEEBOX_URL}${ruta}`, {
+      method: metodo,
+      headers: { 'Content-Type': 'application/json', ...(INBEEBOX_KEY ? { 'X-Agent-Key': INBEEBOX_KEY } : {}) },
+      body: cuerpo ? JSON.stringify(cuerpo) : undefined,
+      signal: AbortSignal.timeout(8000),
+    });
+  } catch (e) {
+    throw new Error(`INBEEBOX no contestó (${e.cause?.code || e.message})`);
+  }
+  const t = await r.text();
+  let j = t; try { j = JSON.parse(t); } catch { /* texto */ }
+  if (!r.ok) throw new Error(`INBEEBOX respondió ${r.status}: ${String(typeof j === 'string' ? j : JSON.stringify(j)).slice(0, 200)}`);
+  return j;
+}
+
+const CANAL_RE = /^[A-Za-z0-9_.-]{1,60}$/;
+async function enviarInbeebox({ canal, texto, menciones, quien, accion = 'inbeebox' }) {
+  if (typeof canal !== 'string' || !CANAL_RE.test(canal)) throw new Error('canal inválido');
+  if (typeof texto !== 'string' || !texto.trim()) throw new Error('falta el texto');
+  const mentions = Array.isArray(menciones) ? menciones.filter(m => typeof m === 'string').slice(0, 20) : [];
+  const r = await inbeebox('POST', `/channels/${encodeURIComponent(canal)}/messages`, { sender: INBEEBOX_SENDER, content: texto.slice(0, 10000), mentions });
+  const recibo = recibos.emitir({ accion, slug: null, quien, contenido: texto, detalle: { canal, menciones: mentions, sender: INBEEBOX_SENDER } });
+  return { enviado: true, canal, recibo: recibo.n, inbeebox: r };
+}
+
+// ---------- Herramientas del agente (lógica del servidor directa, sin HTTP a sí mismo)
+// NO hay herramienta de borrar: borrar lo hace solo Art a mano.
+function herramientasAgente(quien) {
+  const texto = (v, n) => { if (typeof v !== 'string' || !v.trim()) throw new Error(`falta ${n}`); return v; };
+  const leerOError = slug => {
+    if (!esSlugValido(slug)) throw new Error('slug inválido');
+    const p = almacen.leer(slug);
+    if (!p) throw new Error(`no existe la página ${slug}`);
+    return p;
+  };
+  const h = {
+    buscar: { args: '{q}', desc: 'busca en todas las páginas (BM25)', fn: ({ q }, c) => {
+      const r = buscar(indice, texto(q, 'q'), 8); r.forEach(x => c.fuentes.add(x.slug));
+      return r.map(x => ({ slug: x.slug, titulo: x.titulo, fragmento: x.fragmento }));
+    } },
+    leer_pagina: { args: '{slug}', desc: 'lee una página completa', fn: ({ slug }, c) => {
+      const p = leerOError(slug); c.fuentes.add(slug);
+      const { cuerpo, ...meta } = p; return { ...meta, cuerpo: String(cuerpo).slice(0, 6000) };
+    } },
+    listar_paginas: { args: '{categoria?}', desc: 'lista páginas (slug, título, categoría)', fn: ({ categoria }) =>
+      almacen.listar().filter(p => !categoria || p.categoria === categoria).slice(0, 100).map(p => ({ slug: p.slug, titulo: p.titulo, categoria: p.categoria || '' })) },
+    crear_pagina: { args: '{titulo, cuerpo, categoria?}', desc: 'crea una página nueva en Markdown', fn: async ({ titulo, cuerpo, categoria }, c) => {
+      texto(titulo, 'titulo');
+      let slug = slugify(titulo);
+      if (almacen.existe(slug)) slug = `${slug.slice(0, 70)}-${Date.now().toString(36).slice(-5)}`;
+      const p = await guardarPagina(quien, slug, { titulo, cuerpo: typeof cuerpo === 'string' ? cuerpo : '', icono: '🐝', ...(typeof categoria === 'string' && categoria ? { categoria } : {}) }, 'crear');
+      c.fuentes.add(p.slug); return { slug: p.slug, titulo: p.titulo, recibo: p.recibo.n };
+    } },
+    editar_pagina: { args: '{slug, cuerpo?, titulo?, propiedades?}', desc: 'cambia cuerpo/título/propiedades de una página que ya existe', fn: async ({ slug, cuerpo, titulo, propiedades }, c) => {
+      const previo = leerOError(slug);
+      const props = propiedades && typeof propiedades === 'object' && !Array.isArray(propiedades) ? propiedades : {};
+      const p = await guardarPagina(quien, slug, { ...props, titulo: typeof titulo === 'string' && titulo ? titulo : previo.titulo, ...(typeof cuerpo === 'string' ? { cuerpo } : {}) }, 'editar');
+      c.fuentes.add(slug); return { slug, titulo: p.titulo, recibo: p.recibo.n };
+    } },
+    agregar_a_pagina: { args: '{slug, texto}', desc: 'agrega texto al final de una página', fn: async ({ slug, texto: t }, c) => {
+      const previo = leerOError(slug); texto(t, 'texto');
+      const p = await guardarPagina(quien, slug, { cuerpo: `${String(previo.cuerpo).replace(/\s+$/, '')}\n\n${t}`.replace(/^\n+/, '') }, 'editar');
+      c.fuentes.add(slug); return { slug, recibo: p.recibo.n };
+    } },
+    enlaces: { args: '{slug}', desc: 'enlaces [[ ]] que salen y que entran a la página', fn: ({ slug }) => {
+      const p = leerOError(slug); return { salientes: enlacesDe(p.cuerpo), entrantes: retroenlaces(slug).map(x => x.slug) };
+    } },
+    proponer_comando: { args: '{comando, por_que}', desc: 'PROPONE un comando para la terminal; NO lo corre, Art decide con un clic', fn: ({ comando, por_que }, c) => {
+      texto(comando, 'comando');
+      c.propuestas.push({ comando: comando.slice(0, 2000), por_que: String(por_que || '').slice(0, 500) });
+      return { propuesto: true, nota: 'Art lo verá como botón "Correr en terminal".' };
+    } },
+  };
+  if (INBEEBOX_URL) {
+    h.inbeebox_canales = { args: '{}', desc: 'lista los canales del bus INBEEBOX', fn: () => inbeebox('GET', '/channels') };
+    h.inbeebox_leer = { args: '{canal, limite?}', desc: 'lee mensajes de un canal', fn: ({ canal, limite }) => {
+      if (typeof canal !== 'string' || !CANAL_RE.test(canal)) throw new Error('canal inválido');
+      const n = Math.min(Math.max(Number(limite) || 20, 1), 100);
+      return inbeebox('GET', `/channels/${encodeURIComponent(canal)}/messages?limit=${n}`);
+    } },
+    h.inbeebox_enviar = { args: '{canal, texto, menciones?}', desc: 'manda un mensaje al bus para encargar trabajo a otras sillas (Memo, BeeCode…)', fn: ({ canal, texto: t, menciones }) =>
+      enviarInbeebox({ canal, texto: t, menciones, quien }) };
+  }
+  return h;
 }
 
 const RUTAS = [];
 const ruta = (metodo, patron, fn, escribe = false) => RUTAS.push({ metodo, patron, fn, escribe });
 
-ruta('GET', /^\/api\/salud$/, () => ({ ok: true, version: VERSION, paginas: indice.n, recibos: recibos.verificar(), ia: { ollama: OLLAMA_URL, modelo: MODELO }, inbeebox: Boolean(INBEEBOX_URL), protegido: Boolean(TOKEN) }));
+ruta('GET', /^\/api\/salud$/, () => {
+  const c = ia.config();
+  return { ok: true, version: VERSION, paginas: indice.n, recibos: recibos.verificar(), ia: { proveedor: c.proveedor, modelo: c.modelo, nube: ia.esNube(c), ollama: OLLAMA_URL }, inbeebox: Boolean(INBEEBOX_URL), terminal: !candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN }), protegido: Boolean(TOKEN) };
+});
 
 ruta('GET', /^\/api\/paginas$/, () => almacen.listar().map(resumen));
 
@@ -133,10 +223,10 @@ ruta('GET', /^\/api\/paginas\/([a-z0-9-]+)$/, (req, [slug]) => {
   return { ...p, retroenlaces: retroenlaces(slug), recibos: recibos.dePagina(slug).slice(0, 20) };
 });
 
-async function guardarPagina(req, slug, cuerpoReq, accion) {
+async function guardarPagina(quienOReq, slug, cuerpoReq, accion) {
   if (cuerpoReq.titulo !== undefined && typeof cuerpoReq.titulo !== 'string') throw Object.assign(new Error('titulo debe ser texto'), { status: 400 });
   if (cuerpoReq.cuerpo !== undefined && typeof cuerpoReq.cuerpo !== 'string') throw Object.assign(new Error('cuerpo debe ser texto'), { status: 400 });
-  const quien = String(req.headers['x-beedocs-quien'] || cuerpoReq.quien || 'anonimo');
+  const quien = typeof quienOReq === 'string' ? quienOReq : String(quienOReq.headers['x-beedocs-quien'] || cuerpoReq.quien || 'anonimo');
   const props = {};
   for (const [k, v] of Object.entries(cuerpoReq)) {
     if (['slug', 'quien', 'creado', 'actualizado', 'retroenlaces', 'recibos', 'palabras'].includes(k)) continue;
@@ -199,9 +289,78 @@ ruta('POST', /^\/api\/preguntar$/, async req => {
   try {
     return await preguntarIA(b.pregunta.slice(0, 2000));
   } catch (e) {
-    throw Object.assign(new Error(`La IA local no contestó (${e.message}). Revisa que Ollama esté corriendo en ${OLLAMA_URL} con el modelo ${MODELO}.`), { status: e.status || 503 });
+    throw Object.assign(new Error(e.message), { status: e.status || 503 });
   }
 }, true);
+
+// ---------- IA: configuración (la llave nunca sale)
+ruta('GET', /^\/api\/ia$/, () => ia.estado());
+
+ruta('PUT', /^\/api\/ia$/, async req => {
+  const b = await leerCuerpo(req, 20000);
+  const c = ia.guardarConfig({ proveedor: b.proveedor, modelo: b.modelo, base_url: b.base_url, llave: b.llave });
+  recibos.emitir({ accion: 'ia-config', slug: null, quien: req.headers['x-beedocs-quien'] || 'anonimo', contenido: null, detalle: { proveedor: c.proveedor, modelo: c.modelo, base_url: c.base_url, llave_nueva: Boolean(b.llave) } });
+  return ia.estado();
+}, true);
+
+ruta('GET', /^\/api\/ia\/modelos$/, async (req, m, url) => {
+  const proveedor = url.searchParams.get('proveedor') || ia.config().proveedor;
+  return { proveedor, modelos: await ia.modelos(proveedor) };
+});
+
+async function correrAgenteIA(mensaje, historial) {
+  const c = ia.config();
+  const quien = `ia:${c.proveedor}/${c.modelo || 'sin-modelo'}`;
+  const r = await correrAgente({ mensaje, historial, chat: x => ia.chat(x), herramientas: herramientasAgente(quien) });
+  return { ...r, modelo: r.modelo || c.modelo, proveedor: r.proveedor || c.proveedor, nube: ia.esNube(c) };
+}
+
+ruta('POST', /^\/api\/agente$/, async req => {
+  const b = await leerCuerpo(req, 200000);
+  if (!b.mensaje || typeof b.mensaje !== 'string') throw Object.assign(new Error('falta el mensaje'), { status: 400 });
+  return correrAgenteIA(b.mensaje, b.historial);
+}, true);
+
+// ---------- Terminal (APAGADA por default; BEEDOCS_TERMINAL=1 la prende)
+const terminal = new Terminal({
+  timeoutMs: TERMINAL_TIMEOUT_S * 1000,
+  alTerminar: f => recibos.emitir({ accion: 'terminal', slug: null, quien: f.quien, contenido: f.comando, detalle: { comando: f.comando.slice(0, 2000), cwd: f.cwd, codigo: f.codigo, senal: f.senal, duracion_ms: f.duracion_ms, truncada: f.truncada } }),
+});
+function revisarTerminal() {
+  const motivo = candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN });
+  if (motivo) throw Object.assign(new Error(motivo), { status: 403 });
+}
+
+ruta('GET', /^\/api\/terminal$/, () => {
+  const motivo = candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN });
+  return { activa: !motivo, motivo, timeout_s: TERMINAL_TIMEOUT_S, cwd: process.cwd(), plataforma: process.platform };
+});
+
+ruta('POST', /^\/api\/terminal$/, async req => {
+  revisarTerminal();
+  const b = await leerCuerpo(req, 20000);
+  return terminal.lanzar({ comando: b.comando, cwd: b.cwd || undefined, quien: String(req.headers['x-beedocs-quien'] || 'anonimo') });
+}, true);
+
+ruta('POST', /^\/api\/terminal\/([a-f0-9]{16})\/matar$/, (req, [id]) => {
+  revisarTerminal();
+  if (!terminal.matar(id)) throw Object.assign(new Error('no existe ese proceso'), { status: 404 });
+  return { ok: true, id };
+}, true);
+
+// SSE de un proceso: stdout, stderr y fin (código de salida).
+function streamTerminal(req, res, id) {
+  revisarTerminal();
+  const p = terminal.obtener(id);
+  if (!p) return enviar(res, 404, { error: 'no existe ese proceso' });
+  res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Content-Type-Options': 'nosniff' });
+  let terminado = false;
+  const soltar = terminal.escuchar(id, ev => {
+    res.write(`event: ${ev.tipo}\ndata: ${JSON.stringify(ev.datos)}\n\n`);
+    if (ev.tipo === 'fin') { terminado = true; queueMicrotask(() => { soltar?.(); res.end(); }); }
+  });
+  req.on('close', () => { if (!terminado) soltar(); });
+}
 
 function servirEstatico(res, rel) {
   const base = path.join(RAIZ, 'public');
@@ -215,6 +374,11 @@ function servirEstatico(res, rel) {
 const servidor = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://local');
   try {
+    const mt = req.method === 'GET' && url.pathname.match(/^\/api\/terminal\/([a-f0-9]{16})$/);
+    if (mt) {
+      if (!autorizado(req)) return enviar(res, 401, { error: 'falta el token de BeeDocs' });
+      return streamTerminal(req, res, mt[1]);
+    }
     if (url.pathname.startsWith('/api/')) {
       for (const r of RUTAS) {
         const m = r.metodo === req.method && url.pathname.match(r.patron);
@@ -244,9 +408,12 @@ if (require.main === module) {
   servidor.listen(PUERTO, HOST, () => {
     console.log(`🐝 BeeDocs ${VERSION} en http://${HOST}:${PUERTO}`);
     console.log(`   datos: ${DATOS}`);
-    console.log(`   IA: ${OLLAMA_URL} (${MODELO}) · INBEEBOX: ${INBEEBOX_URL || 'apagado'} · token: ${TOKEN ? 'sí' : 'no'}`);
+    const c = ia.config();
+    console.log(`   IA: ${c.proveedor} (${c.modelo || 'sin modelo'})${ia.esNube(c) ? ' · NUBE: tus páginas salen a Internet' : ' · local'} · INBEEBOX: ${INBEEBOX_URL || 'apagado'} · token: ${TOKEN ? 'sí' : 'no'}`);
+    const mt = candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN });
+    console.log(`   terminal: ${mt ? 'apagada/bloqueada' : 'PRENDIDA'}`);
     if (EMPAQUETADO && process.env.BEEDOCS_NO_NAVEGADOR !== '1') abrirNavegador(`http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PUERTO}`);
   });
 }
 
-module.exports = { servidor, almacen, recibos };
+module.exports = { servidor, almacen, recibos, ia, terminal };
