@@ -13,7 +13,7 @@ mkdir -p "$PKG_CACHE_PATH" "$npm_config_cache" dist
 QUE="${1:-escritorio}"
 
 escritorio() {
-  npm test
+  OLLAMA_URL=http://127.0.0.1:9 npm test   # sin tocar tu Ollama real
   npx -y @yao-pkg/pkg . -t "$NODO-linux-x64,$NODO-win-x64,$NODO-macos-x64,$NODO-macos-arm64" --out-path dist
   echo "Listo: dist/ (macOS va sin firmar: ver MANUAL.md)"
 }

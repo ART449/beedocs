@@ -21,7 +21,9 @@ echo Uso: construir.bat [escritorio^|android^|todo]
 exit /b 2
 
 :escritorio
+set OLLAMA_URL=http://127.0.0.1:9
 call npm test || exit /b 1
+set OLLAMA_URL=
 call npx -y @yao-pkg/pkg . -t %BEEDOCS_NODO%-win-x64,%BEEDOCS_NODO%-linux-x64,%BEEDOCS_NODO%-macos-x64,%BEEDOCS_NODO%-macos-arm64 --out-path dist || exit /b 1
 echo Listo: dist\  (macOS va sin firmar: ver MANUAL.md)
 if "%QUE%"=="todo" goto android
