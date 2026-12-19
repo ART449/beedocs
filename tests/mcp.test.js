@@ -56,10 +56,10 @@ test('initialize negocia protocolo y se presenta', async () => {
   assert.equal(viejo.result.protocolVersion, '2025-06-18');
 });
 
-test('tools/list trae las 12 herramientas sin exponer código', async () => {
+test('tools/list trae las 15 herramientas sin exponer código', async () => {
   const r = await llamar('tools/list', {});
   const nombres = r.result.tools.map(t => t.name).sort();
-  assert.deepEqual(nombres, ['agregar_a_pagina', 'borrar_pagina', 'buscar', 'crear_pagina', 'editar_pagina', 'enlaces', 'leer_pagina', 'listar_paginas', 'preguntar', 'recibos', 'salud', 'verificar_recibos']);
+  assert.deepEqual(nombres, ['agenda', 'agregar_a_pagina', 'borrar_pagina', 'buscar', 'cancelar_programado', 'crear_pagina', 'editar_pagina', 'enlaces', 'leer_pagina', 'listar_paginas', 'preguntar', 'programar', 'recibos', 'salud', 'verificar_recibos']);
   for (const t of r.result.tools) { assert.equal(t.run, undefined); assert.equal(t.inputSchema.type, 'object'); }
 });
 
@@ -106,6 +106,30 @@ test('borrar tiene candado', async () => {
   assert.ok(!con.isError);
   const ya = await herramienta('leer_pagina', { slug: 'destino-prueba' });
   assert.equal(ya.isError, true);
+});
+
+test('agenda: programar, leer y cancelar con candado (recibos firmados por la silla)', async () => {
+  const p = await herramienta('programar', { titulo: 'Despertar Colmena', cuando: '2030-03-04T09:00', tipo: 'bzz', contenido: 'BZZ', repetir: 'habiles' });
+  assert.ok(!p.isError, p.content[0].text);
+  const id = p.structuredContent.id;
+  assert.match(id, /^[a-f0-9]{12}$/);
+  assert.equal(p.structuredContent.canal, 'ops');
+  const mala = await herramienta('programar', { titulo: 'x', cuando: 'mañana', tipo: 'bzz' });
+  assert.equal(mala.isError, true);
+  const a = await herramienta('agenda', { desde: '2030-03-01', hasta: '2030-03-08' });
+  const ev = a.structuredContent.eventos.find(e => e.id === id);
+  assert.deepEqual(ev.ocurrencias, ['2030-03-04T09:00', '2030-03-05T09:00', '2030-03-06T09:00', '2030-03-07T09:00', '2030-03-08T09:00']);
+  assert.ok(a.structuredContent.zona);
+  const sin = await herramienta('cancelar_programado', { id, confirmar: 'sí' });
+  assert.equal(sin.isError, true);
+  assert.match(sin.content[0].text, new RegExp(`CANCELAR ${id}`));
+  const con = await herramienta('cancelar_programado', { id, confirmar: `CANCELAR ${id}` });
+  assert.ok(!con.isError, con.content[0].text);
+  const rec = (await herramienta('recibos', {})).structuredContent.resultados;
+  assert.ok(rec.some(r => r.accion === 'agenda-crear' && r.quien === 'silla-prueba'));
+  assert.ok(rec.some(r => r.accion === 'agenda-borrar' && r.quien === 'silla-prueba'));
+  const ya = await herramienta('agenda', { desde: '2030-03-01', hasta: '2030-03-08' });
+  assert.ok(!ya.structuredContent.eventos.some(e => e.id === id));
 });
 
 test('errores claros: falta argumento, herramienta desconocida, IA apagada, método raro', async () => {

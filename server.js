@@ -14,6 +14,7 @@ const { Recibos } = require('./lib/recibos');
 const { IA } = require('./lib/ia');
 const { correrAgente } = require('./lib/agente');
 const { Terminal, candado: candadoTerminal } = require('./lib/terminal');
+const { Agenda, ocurrencias, parsearCuando, aCuando } = require('./lib/agenda');
 
 const VERSION = '0.2.0';
 const RAIZ = __dirname;
@@ -194,6 +195,12 @@ function herramientasAgente(quien) {
       return { propuesto: true, nota: 'Art lo verá como botón "Correr en terminal".' };
     } },
   };
+  const ahora = new Date(agenda.reloj());
+  h.programar = { args: '{titulo, cuando, tipo, canal?, contenido, repetir?}', desc: `programa en la agenda. cuando = "YYYY-MM-DDTHH:MM" hora del servidor (ahora es ${aCuando(ahora.getTime())}, zona ${ZONA}). tipo: bzz (despertar Colmena: contenido "BZZ"; quiet: "bzZzZzZZ"), ia (contenido = prompt), recordatorio o nota. repetir: una|diario|habiles|semanal|mensual. NO puedes borrar eventos`, fn: ({ titulo, cuando, tipo, canal, contenido, repetir }) => {
+    const ev = agenda.crear({ titulo, cuando, tipo, ...(canal ? { canal } : {}), ...(contenido !== undefined ? { contenido } : {}), ...(repetir ? { repetir } : {}) }, quien);
+    recibos.emitir({ accion: 'agenda-crear', slug: null, quien, contenido: JSON.stringify(ev), detalle: { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, cuando: ev.cuando, repetir: ev.repetir.tipo } });
+    return { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, cuando: ev.cuando, repetir: ev.repetir.tipo, proximo: ev.proximo ? aCuando(ev.proximo) : null };
+  } };
   if (INBEEBOX_URL) {
     h.inbeebox_canales = { args: '{}', desc: 'lista los canales del bus INBEEBOX', fn: () => inbeebox('GET', '/channels') };
     h.inbeebox_leer = { args: '{canal, limite?}', desc: 'lee mensajes de un canal', fn: ({ canal, limite }) => {
@@ -212,7 +219,7 @@ const ruta = (metodo, patron, fn, escribe = false) => RUTAS.push({ metodo, patro
 
 ruta('GET', /^\/api\/salud$/, () => {
   const c = ia.config();
-  return { ok: true, version: VERSION, paginas: indice.n, recibos: recibos.verificar(), ia: { proveedor: c.proveedor, modelo: c.modelo, nube: ia.esNube(c), ollama: OLLAMA_URL }, inbeebox: Boolean(INBEEBOX_URL), terminal: !candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN }), protegido: Boolean(TOKEN) };
+  return { ok: true, version: VERSION, paginas: indice.n, recibos: recibos.verificar(), ia: { proveedor: c.proveedor, modelo: c.modelo, nube: ia.esNube(c), ollama: OLLAMA_URL }, inbeebox: Boolean(INBEEBOX_URL), agenda: { zona: ZONA, eventos: agenda.listar().length, avisos: agenda.avisos().length }, terminal: !candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN }), protegido: Boolean(TOKEN) };
 });
 
 ruta('GET', /^\/api\/paginas$/, () => almacen.listar().map(resumen));
@@ -397,6 +404,85 @@ const servidor = http.createServer(async (req, res) => {
   }
 });
 
+// ---------- Agenda: calendario + BZZ y tareas programadas
+const ZONA = Intl.DateTimeFormat().resolvedOptions().timeZone || 'local';
+const BITACORA = 'agenda-bitacora';
+
+async function ejecutarEvento(ev) {
+  if (ev.tipo === 'nota') return 'nota: solo calendario';
+  if (ev.tipo === 'bzz') {
+    if (!INBEEBOX_URL) throw new Error('INBEEBOX_URL no está configurado: el BZZ no salió');
+    const r = await enviarInbeebox({ canal: ev.canal || 'ops', texto: ev.contenido || 'BZZ', menciones: ev.menciones, quien: `agenda:${ev.id}`, accion: 'bzz' });
+    return { enviado: true, canal: r.canal, recibo: r.recibo };
+  }
+  if (ev.tipo === 'recordatorio') {
+    if (!INBEEBOX_URL) return 'aviso en la UI (INBEEBOX apagado)';
+    const r = await enviarInbeebox({ canal: ev.canal || 'ops', texto: `[BeeDocs ⏰] ${ev.titulo}${ev.contenido ? ' — ' + ev.contenido : ''}`, menciones: ev.menciones, quien: `agenda:${ev.id}` });
+    return { aviso_ui: true, inbeebox: true, recibo: r.recibo };
+  }
+  // ia: corre el agente con el prompt guardado y lo apunta en la bitácora
+  const r = await correrAgenteIA(ev.contenido, []);
+  const entrada = `### ${new Date(agenda.reloj()).toISOString().slice(0, 16).replace('T', ' ')} · ${ev.titulo}\n\n${r.respuesta || '(sin respuesta)'}${r.pasos.length ? `\n\nPasos: ${r.pasos.map(p => p.accion).join(' → ')}` : ''}`;
+  const previa = almacen.leer(BITACORA);
+  const p = await guardarPagina(`agenda:${ev.id}`, BITACORA, previa
+    ? { cuerpo: `${String(previa.cuerpo).replace(/\s+$/, '')}\n\n${entrada}` }
+    : { titulo: 'Bitácora de la agenda', icono: '📅', categoria: 'agenda', cuerpo: entrada }, previa ? 'editar' : 'crear');
+  return { pagina: BITACORA, recibo: p.recibo.n, pasos: r.pasos.length, modelo: r.modelo };
+}
+
+const agenda = new Agenda({
+  archivo: path.join(DATOS, 'agenda.json'),
+  ejecutar: ev => ejecutarEvento(ev),
+  alDisparar: d => recibos.emitir({ accion: 'agenda', slug: d.evento.tipo === 'ia' && d.estado !== 'error' && d.estado !== 'perdido' ? BITACORA : null, quien: `agenda:${d.evento.id}`, contenido: JSON.stringify({ resultado: d.resultado, error: d.error }), detalle: { id: d.evento.id, titulo: d.evento.titulo, tipo: d.evento.tipo, estado: d.estado, cuando: d.cuando, manual: d.manual, resultado: d.resultado, error: d.error } }),
+});
+servidor.on('listening', () => agenda.arrancar(30000));
+servidor.on('close', () => agenda.parar());
+
+const reciboAgenda = (req, operacion, ev) => recibos.emitir({ accion: 'agenda-' + operacion, slug: null, quien: req.headers['x-beedocs-quien'] || 'anonimo', contenido: JSON.stringify(ev), detalle: { id: ev.id, titulo: ev.titulo, tipo: ev.tipo, cuando: ev.cuando, repetir: ev.repetir?.tipo } });
+
+ruta('GET', /^\/api\/agenda$/, (req, m, url) => {
+  const hoy = new Date(agenda.reloj());
+  const d = parsearCuando(url.searchParams.get('desde') || '') ?? new Date(hoy.getFullYear(), hoy.getMonth(), 1).getTime();
+  const hRaw = parsearCuando(url.searchParams.get('hasta') || '');
+  const h = hRaw != null ? hRaw + 86399999 : new Date(hoy.getFullYear(), hoy.getMonth() + 1, 0, 23, 59).getTime();
+  if (h - d > 400 * 86400000) throw Object.assign(new Error('rango muy grande (máx. 400 días)'), { status: 400 });
+  const eventos = agenda.listar().map(ev => ({ ...ev, ocurrencias: ocurrencias(ev, d, h) })).filter(ev => ev.ocurrencias.length);
+  const paginas = almacen.listar().filter(p => {
+    const t = parsearCuando(String(p.fecha || ''));
+    return t != null && t >= d && t <= h;
+  }).map(p => ({ slug: p.slug, titulo: p.titulo, icono: p.icono, fecha: p.fecha, categoria: p.categoria }));
+  return { zona: ZONA, ahora: aCuando(agenda.reloj()), desde: aCuando(d), hasta: aCuando(h), eventos, paginas, inbeebox: Boolean(INBEEBOX_URL) };
+});
+
+ruta('GET', /^\/api\/agenda\/avisos$/, () => ({ avisos: agenda.avisos() }));
+ruta('POST', /^\/api\/agenda\/avisos\/vistos$/, () => ({ vistos: agenda.marcarVistos() }), true);
+
+ruta('POST', /^\/api\/agenda$/, async req => {
+  const b = await leerCuerpo(req, 50000);
+  const ev = agenda.crear(b, req.headers['x-beedocs-quien'] || 'anonimo');
+  reciboAgenda(req, 'crear', ev);
+  return ev;
+}, true);
+
+ruta('PUT', /^\/api\/agenda\/([a-f0-9]{12})$/, async (req, [id]) => {
+  const ev = agenda.editar(id, await leerCuerpo(req, 50000));
+  reciboAgenda(req, 'editar', ev);
+  return ev;
+}, true);
+
+ruta('DELETE', /^\/api\/agenda\/([a-f0-9]{12})$/, (req, [id]) => {
+  const ev = agenda.borrar(id);
+  reciboAgenda(req, 'borrar', ev);
+  return { ok: true, id };
+}, true);
+
+ruta('POST', /^\/api\/agenda\/([a-f0-9]{12})\/probar$/, async (req, [id]) => {
+  const ev = agenda.obtener(id);
+  if (!ev) throw Object.assign(new Error('no existe ese evento'), { status: 404 });
+  const r = await agenda.disparar(ev, { manual: true, cuando: aCuando(agenda.reloj()) });
+  return { ...r, evento: agenda.obtener(id) };
+}, true);
+
 function abrirNavegador(url) {
   const { spawn } = require('node:child_process');
   const [cmd, args] = process.platform === 'win32' ? ['explorer.exe', [url]]
@@ -416,4 +502,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { servidor, almacen, recibos, ia, terminal };
+module.exports = { servidor, almacen, recibos, ia, terminal, agenda };

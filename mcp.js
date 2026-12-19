@@ -13,7 +13,7 @@
 const URL_BASE = (process.env.BEEDOCS_URL || 'http://127.0.0.1:3880').replace(/\/+$/, '');
 const TOKEN = process.env.BEEDOCS_TOKEN || '';
 const QUIEN = process.env.BEEDOCS_QUIEN || 'mcp';
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const PROTOCOLOS = ['2025-06-18', '2025-03-26', '2024-11-05'];
 
 async function api(metodo, ruta, cuerpo) {
@@ -126,10 +126,40 @@ const HERRAMIENTAS = [
   },
   {
     name: 'preguntar', title: 'Preguntarle a BeeDocs',
-    description: 'Pregunta en lenguaje natural; la IA local (Ollama) contesta usando tus páginas y dice de cuáles sacó la respuesta.',
+    description: 'Pregunta en lenguaje natural; la IA configurada en BeeDocs (Ollama local o la nube escogida) contesta usando tus páginas y dice de cuáles sacó la respuesta.',
     inputSchema: { type: 'object', properties: { pregunta: { type: 'string' } }, required: ['pregunta'] },
     annotations: { readOnlyHint: true },
     run: async ({ pregunta }) => api('POST', '/api/preguntar', { pregunta }),
+  },
+  {
+    name: 'agenda', title: 'Ver la agenda',
+    description: 'Eventos programados (BZZ, tareas de IA, recordatorios, notas) y páginas con propiedad fecha entre dos días. Fechas YYYY-MM-DD; sin fechas, el mes actual. Incluye la zona horaria del servidor.',
+    inputSchema: { type: 'object', properties: { desde: { type: 'string', description: 'YYYY-MM-DD' }, hasta: { type: 'string', description: 'YYYY-MM-DD' } } },
+    annotations: { readOnlyHint: true },
+    run: async ({ desde, hasta }) => api('GET', `/api/agenda?${new URLSearchParams({ ...(desde ? { desde } : {}), ...(hasta ? { hasta } : {}) })}`),
+  },
+  {
+    name: 'programar', title: 'Programar en la agenda',
+    description: 'Programa un evento. tipo: bzz (manda al bus INBEEBOX: "BZZ" despierta, "bzZzZzZZ" quiet), ia (corre el agente con el prompt en contenido y apunta el resultado en la página agenda-bitacora), recordatorio o nota. cuando = YYYY-MM-DDTHH:MM en hora del servidor. Deja recibo.',
+    inputSchema: { type: 'object', properties: {
+      titulo: { type: 'string' }, cuando: { type: 'string', description: 'YYYY-MM-DDTHH:MM (hora del servidor)' },
+      tipo: { type: 'string', enum: ['bzz', 'ia', 'recordatorio', 'nota'] }, canal: { type: 'string', description: 'Canal INBEEBOX (default ops)' },
+      contenido: { type: 'string', description: 'Texto del BZZ o prompt de la tarea de IA' },
+      repetir: { type: 'string', enum: ['una', 'diario', 'habiles', 'semanal', 'mensual'] },
+      menciones: { type: 'array', items: { type: 'string' } },
+    }, required: ['titulo', 'cuando', 'tipo'] },
+    run: async a => api('POST', '/api/agenda', a),
+  },
+  {
+    name: 'cancelar_programado', title: 'Cancelar evento programado',
+    description: 'Borra un evento de la agenda. Candado: "confirmar" debe ser exactamente "CANCELAR <id>" y solo con GO de Art. Deja recibo.',
+    inputSchema: { type: 'object', properties: { id: { type: 'string' }, confirmar: { type: 'string', description: 'Exactamente: CANCELAR <id>' } }, required: ['id', 'confirmar'] },
+    annotations: { destructiveHint: true },
+    run: async ({ id, confirmar }) => {
+      if (confirmar !== `CANCELAR ${id}`) throw new Error(`Candado: para cancelar escribe exactamente "CANCELAR ${id}" (y solo con GO de Art).`);
+      if (!/^[a-f0-9]{12}$/.test(id)) throw new Error('id inválido');
+      return api('DELETE', `/api/agenda/${id}`);
+    },
   },
   {
     name: 'salud', title: 'Salud de BeeDocs',
@@ -150,7 +180,7 @@ async function atender(msg) {
         protocolVersion: PROTOCOLOS.includes(pedido) ? pedido : PROTOCOLOS[0],
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: 'beedocs', title: 'BeeDocs by iArtLabs', version: VERSION },
-        instructions: 'BeeDocs es el Notion propio de iArtLabs. Usa buscar/leer_pagina antes de escribir. Cada cambio deja recibo firmado con BEEDOCS_QUIEN. No borres sin GO de Art.',
+        instructions: 'BeeDocs es el Notion propio de iArtLabs. Usa buscar/leer_pagina antes de escribir. Cada cambio deja recibo firmado con BEEDOCS_QUIEN. No borres ni canceles sin GO de Art.',
       };
     }
     case 'ping': return {};

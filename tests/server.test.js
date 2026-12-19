@@ -253,3 +253,16 @@ test('con BEEDOCS_TOKEN: escribir sin token 401, con token pasa, leer libre', as
     hijo.kill();
   }
 });
+
+test('agenda sin INBEEBOX: el BZZ falla con error claro guardado en el evento', async () => {
+  const c = await api('POST', '/api/agenda', { titulo: 'BZZ sin bus', tipo: 'bzz', cuando: '2030-01-01T09:00' });
+  assert.equal(c.status, 200, c.texto);
+  const p = await api('POST', `/api/agenda/${c.json.id}/probar`);
+  assert.equal(p.status, 200);
+  assert.equal(p.json.estado, 'error');
+  assert.match(p.json.error, /INBEEBOX_URL no está configurado/);
+  assert.equal(p.json.evento.ultimo.estado, 'error');
+  const r = await api('POST', '/api/agenda', { titulo: 'Recordar', tipo: 'recordatorio', cuando: '2030-01-01T09:00' });
+  const pr = await api('POST', `/api/agenda/${r.json.id}/probar`);
+  assert.equal(pr.json.estado, 'ok', 'el recordatorio sin bus solo avisa en la UI');
+});
