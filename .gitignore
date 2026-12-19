@@ -9,3 +9,10 @@ android/build/
 android/app/build/
 android/local.properties
 *.apk
+
+# Locales de cada máquina (nunca al repo)
+TOKEN*.txt
+arrancar-*.bat
+!arrancar.bat
+entrada/
+*.v01
