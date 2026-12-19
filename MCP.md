@@ -22,7 +22,7 @@ Cero dependencias: solo Node 20+.
 | `enlaces` | A quién enlaza una página y quién la enlaza | no |
 | `recibos` | Recibos de una página o los últimos 200 | no |
 | `verificar_recibos` | Revisa que nadie haya alterado la cadena | no |
-| `preguntar` | La IA local (Ollama) contesta con tus páginas y cita de cuáles | no |
+| `preguntar` | La IA configurada en BeeDocs (Ollama local o la nube que escogiste) contesta con tus páginas y cita de cuáles | no |
 | `salud` | Estado del servidor | no |
 
 ## Variables

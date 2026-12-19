@@ -136,3 +136,41 @@ Al arrancar, el ejecutable abre el navegador solo (apágalo con `BEEDOCS_NO_NAVE
 
 Armar tú mismo: `empaque/construir.sh escritorio` (usa `npx @yao-pkg/pkg` solo como herramienta de build, no es dependencia) y `empaque/construir.sh android` (necesita JDK 17+, Android SDK con `platforms/android-35` y `gradle` 8.11+). En Windows, pon `BEEDOCS_BUILD=D:\BeeDocs-build` antes para que cachés y temporales no caigan en C:.
 
+
+## 17. IA: escoger modelo (local o nube)
+
+Vista **🐝 Preguntar a la IA**, arriba:
+
+1. **Proveedor**: Ollama (local), Gemini, OpenAI compatible (sirve para DeepSeek, OpenRouter, Groq, LM Studio: cambias `base_url`) o Anthropic.
+2. **Llave** (solo nube): pégala y dale **Guardar**. Se guarda en `datos/ia-llaves.json` (permisos 0600) y no se vuelve a enseñar: el campo dice "guardada". Si prefieres, usa las variables `GEMINI_API_KEY`, `OPENAI_API_KEY` o `ANTHROPIC_API_KEY` (mandan sobre el archivo).
+3. **Modelo**: la lista sale en vivo del proveedor (botón ↻). En la nube no hay modelo por default: escoges uno y **Guardar**.
+
+Siempre ves una de estas dos leyendas:
+
+- **Ojo:** la IA en la nube suele ser más rápida y puede ser más eficiente, pero tus páginas salen a Internet hacia el proveedor que escojas (Gemini, OpenAI, Anthropic, DeepSeek…).
+- **IA local:** tus datos se quedan en tu máquina. No sale nada a Internet ni a ninguna empresa externa — ni siquiera a iArtLabs.
+
+Es cierto en el código: con Ollama la única llamada es a `OLLAMA_URL`. Si la nube falla (sin llave, 401, cuota, red) ves el error tal cual; BeeDocs **no** se cambia solo a otro proveedor.
+
+## 18. Agente (como la IA de Notion)
+
+En la vista IA elige **Agente (puede editar páginas y hablar a INBEEBOX)**. Le pides cosas y actúa con herramientas, máximo 6 pasos por mensaje:
+
+`buscar`, `leer_pagina`, `listar_paginas`, `crear_pagina`, `editar_pagina`, `agregar_a_pagina`, `enlaces`, `proponer_comando` y, si `INBEEBOX_URL` está puesto, `inbeebox_canales`, `inbeebox_leer`, `inbeebox_enviar` (así le encarga trabajo a Memo, BeeCode y las demás sillas).
+
+- **No puede borrar páginas.** Borrar lo haces tú a mano.
+- **No corre comandos.** Puede proponer uno; sale un botón **Correr en terminal** y solo corre si le das clic.
+- Cada paso se ve como mini recibo plegable. Todo lo que escribe deja recibo con `quien: ia:<proveedor>/<modelo>`.
+- Funciona con cualquier modelo, hasta un qwen 7B: el protocolo es JSON en texto.
+
+La mascota **CyberBee × OctoHype** vive junto al chat y se mueve con lo que hace la IA: trabaja, revisa, celebra, avisa error o espera tu clic.
+
+## 19. Terminal
+
+Vista **⌨ Terminal**. Ejecuta comandos con salida en vivo (no es una TTY completa: nada interactivo tipo `vim`).
+
+- **Apagada por default.** Se prende arrancando con `BEEDOCS_TERMINAL=1`.
+- Si BeeDocs escucha fuera de `127.0.0.1`/`localhost`, además exige `BEEDOCS_TOKEN`.
+- Cada comando deja recibo (`terminal`: comando, carpeta, código de salida, quién).
+- Timeout de 10 min (`BEEDOCS_TERMINAL_TIMEOUT`, en segundos). Guarda máximo 1 MB de salida por proceso.
+- ↑ ↓ recorren el historial. **Matar** termina el proceso.

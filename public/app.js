@@ -1,5 +1,5 @@
 // © 2026 iArtLabs / Javier Arturo Torres Casillas
-// BeeDocs — interfaz: editor de bloques, propiedades, vista tabla, grafo, recibos e IA.
+// BeeDocs — interfaz: editor de bloques, propiedades, vista tabla, grafo, recibos, IA (agente) y terminal.
 'use strict';
 (function () {
   const $ = s => document.querySelector(s);
@@ -340,7 +340,7 @@
 
   // ---------- Vistas
   function mostrar(v) {
-    ['pagina', 'tabla', 'grafo', 'recibos', 'ia'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
+    ['pagina', 'tabla', 'grafo', 'recibos', 'ia', 'terminal'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
   }
   document.querySelector('.vistas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/' + b.dataset.vista; });
 
@@ -386,24 +386,185 @@
     const [v, lista] = await Promise.all([api('GET', '/api/recibos/verificar'), api('GET', '/api/recibos')]);
     $('#verificacion').innerHTML = v.ok ? `✅ Cadena íntegra: ${v.total} recibos, ninguno alterado.` : `<span class="error">⚠️ Cadena rota en el recibo #${v.roto_en}. Alguien editó el historial.</span>`;
     $('#tabla-recibos').innerHTML = '<tr><th>#</th><th>Fecha</th><th>Acción</th><th>Página</th><th>Quién</th><th>Hash</th></tr>'
-      + lista.map(r => `<tr><td>${r.n}</td><td>${esc(r.fecha.slice(0, 19).replace('T', ' '))}</td><td>${esc(r.accion)}</td><td><a href="#/p/${esc(r.slug)}">${esc(r.slug)}</a></td><td>${esc(r.quien)}</td><td><code>${esc(r.hash.slice(0, 12))}</code></td></tr>`).join('');
+      + lista.map(r => `<tr><td>${r.n}</td><td>${esc(r.fecha.slice(0, 19).replace('T', ' '))}</td><td>${esc(r.accion)}</td><td>${r.slug ? `<a href="#/p/${esc(r.slug)}">${esc(r.slug)}</a>` : `<small>${esc(r.detalle ? Object.entries(r.detalle).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ').slice(0, 160) : '')}</small>`}</td><td>${esc(r.quien)}</td><td><code>${esc(r.hash.slice(0, 12))}</code></td></tr>`).join('');
   }
+
+  // ---------- IA: proveedor/modelo, chat y agente
+  const bee = estado => window.dispatchEvent(new CustomEvent('bee-state', { detail: estado }));
+  const NOMBRE_PROV = { ollama: 'Ollama (local)', gemini: 'Gemini', openai: 'OpenAI compatible', anthropic: 'Anthropic' };
+  let iaEstado = null;
+  let chat = [];          // historial de la sesión: {rol: 'usuario'|'ia', texto}
+  const avisoNube = prov => `Ojo: la IA en la nube suele ser más rápida y puede ser más eficiente, pero tus páginas salen a Internet hacia ${prov}.`;
+  const avisoLocal = 'IA local: tus datos se quedan en tu máquina. No sale nada a Internet ni a ninguna empresa externa — ni siquiera a iArtLabs.';
+
+  function esNubeSel() {
+    const p = $('#ia-proveedor').value;
+    if (p === 'ollama') return false;
+    if (p === 'openai') { try { const h = new URL($('#ia-base').value || 'https://api.openai.com/v1').hostname; return !(h === 'localhost' || h === '::1' || h === '[::1]' || /^127\./.test(h)); } catch { return true; } }
+    return true;
+  }
+  function pintarAviso() {
+    const nube = esNubeSel();
+    const prov = NOMBRE_PROV[$('#ia-proveedor').value];
+    $('#ia-aviso').className = 'aviso ' + (nube ? 'nube' : 'local');
+    $('#ia-aviso').textContent = nube ? avisoNube(prov) : avisoLocal;
+  }
+  function pintarCamposProveedor() {
+    const p = $('#ia-proveedor').value;
+    $('#ia-base-caja').hidden = p !== 'openai';
+    $('#ia-llave-caja').hidden = p === 'ollama';
+    const guardada = iaEstado?.llaves?.[p];
+    $('#ia-llave').value = '';
+    $('#ia-llave').placeholder = guardada ? 'guardada' : 'pega tu llave';
+    pintarAviso();
+  }
+  async function cargarModelos() {
+    const p = $('#ia-proveedor').value; const sel = $('#ia-modelo');
+    const actual = iaEstado && iaEstado.proveedor === p ? iaEstado.modelo : '';
+    sel.innerHTML = '<option value="">cargando…</option>';
+    try {
+      const r = await api('GET', '/api/ia/modelos?proveedor=' + encodeURIComponent(p));
+      sel.innerHTML = '<option value="">— escoge —</option>' + r.modelos.map(m => `<option ${m === actual ? 'selected' : ''}>${esc(m)}</option>`).join('');
+      $('#ia-config-estado').textContent = `${r.modelos.length} modelos en vivo`;
+    } catch (e) {
+      sel.innerHTML = `<option value="">— escoge —</option>${actual ? `<option selected>${esc(actual)}</option>` : ''}`;
+      $('#ia-config-estado').innerHTML = `<span class="error">${esc(e.message)}</span>`;
+    }
+  }
+  async function cargarIA() {
+    iaEstado = await api('GET', '/api/ia');
+    $('#ia-proveedor').value = iaEstado.proveedor;
+    $('#ia-base').value = iaEstado.base_url || '';
+    pintarCamposProveedor();
+    await cargarModelos();
+  }
+  $('#ia-proveedor').addEventListener('change', () => { pintarCamposProveedor(); if (iaEstado.proveedor === $('#ia-proveedor').value || $('#ia-proveedor').value === 'ollama' || iaEstado.llaves[$('#ia-proveedor').value]) cargarModelos(); else { $('#ia-modelo').innerHTML = '<option value="">— pon la llave y Guardar —</option>'; $('#ia-config-estado').textContent = ''; } });
+  $('#ia-base').addEventListener('input', pintarAviso);
+  $('#ia-refrescar').addEventListener('click', cargarModelos);
+  $('#ia-config').addEventListener('submit', async e => {
+    e.preventDefault();
+    const cuerpo = { proveedor: $('#ia-proveedor').value, modelo: $('#ia-modelo').value };
+    if (cuerpo.proveedor === 'openai') cuerpo.base_url = $('#ia-base').value.trim();
+    const llave = $('#ia-llave').value.trim();
+    if (llave) cuerpo.llave = llave;
+    try {
+      iaEstado = await api('PUT', '/api/ia', cuerpo);
+      $('#ia-llave').value = '';
+      pintarCamposProveedor();
+      $('#ia-config-estado').textContent = `Guardado: ${NOMBRE_PROV[iaEstado.proveedor]}${iaEstado.modelo ? ' · ' + iaEstado.modelo : ' · falta escoger modelo'}`;
+      if (!iaEstado.modelo || llave) await cargarModelos();
+    } catch (err) {
+      $('#ia-config-estado').innerHTML = `<span class="error">${esc(err.message)}</span>`;
+    }
+  });
+
+  function pintarChat() {
+    $('#ia-chat').innerHTML = chat.map((m, i) => {
+      if (m.rol === 'usuario') return `<div class="msg yo">${esc(m.texto)}</div>`;
+      if (m.rol === 'error') return `<div class="msg ia error">${esc(m.texto)}</div>`;
+      if (m.rol === 'pensando') return `<div class="msg ia nota">Pensando con tus páginas…</div>`;
+      const pasos = (m.pasos || []).map((p, k) => `<details><summary>🧾 Paso ${k + 1}: <b>${esc(p.accion)}</b></summary><pre>args: ${esc(JSON.stringify(p.args))}\nresultado: ${esc(p.resultado_resumido)}</pre></details>`).join('');
+      const props = (m.comandos || []).map((c, k) => `<div class="propuesta">La IA propone correr:<code>${esc(c.comando)}</code><span class="nota">${esc(c.por_que)}</span><br><button class="btn-correr" data-msg="${i}" data-cmd="${k}">Correr en terminal</button></div>`).join('');
+      const nota = `<p class="nota">${m.nube ? '☁ nube' : '🏠 local'} · ${esc(m.proveedor || '')}/${esc(m.modelo || '')} · Fuentes: ${(m.fuentes || []).map(s => `<a href="#/p/${esc(s)}">${esc(s)}</a>`).join(', ') || 'ninguna'}</p>`;
+      return `<div class="msg ia">${inline(m.texto)}${pasos ? `<div class="pasos">${pasos}</div>` : ''}${props}${nota}</div>`;
+    }).join('');
+    $('#ia-chat').lastElementChild?.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function mandar() {
+    const q = $('#pregunta').value.trim(); if (!q) return;
+    const modo = document.querySelector('input[name="ia-modo"]:checked').value;
+    const historial = chat.filter(m => m.rol === 'usuario' || m.rol === 'ia').map(m => ({ rol: m.rol, texto: m.texto }));
+    chat.push({ rol: 'usuario', texto: q }, { rol: 'pensando' });
+    $('#pregunta').value = ''; pintarChat();
+    bee(modo === 'agente' ? 'running' : 'review');
+    try {
+      const r = modo === 'agente' ? await api('POST', '/api/agente', { mensaje: q, historial }) : await api('POST', '/api/preguntar', { pregunta: q });
+      chat.pop();
+      chat.push({ rol: 'ia', texto: r.respuesta, pasos: r.pasos, comandos: r.comandos_propuestos, fuentes: r.fuentes, modelo: r.modelo, proveedor: r.proveedor, nube: r.nube });
+      pintarChat();
+      if ((r.pasos || []).some(p => /crear|editar|agregar/.test(p.accion))) cargarLista();
+      bee((r.comandos_propuestos || []).length ? 'waiting' : 'jumping');
+    } catch (err) {
+      chat.pop(); chat.push({ rol: 'error', texto: err.message }); pintarChat();
+      bee('failed');
+    }
+  }
+  $('#form-ia').addEventListener('submit', e => { e.preventDefault(); mandar(); });
+  $('#pregunta').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); mandar(); } });
+  $('#ia-limpiar').addEventListener('click', () => { chat = []; pintarChat(); });
+  $('#ia-chat').addEventListener('click', e => {
+    const b = e.target.closest('.btn-correr'); if (!b) return;
+    const c = chat[+b.dataset.msg].comandos[+b.dataset.cmd];
+    location.hash = '#/terminal';
+    setTimeout(() => correrComando(c.comando), 50);
+  });
 
   async function vistaIA() {
     if (pagina) await guardar();
-    pagina = null; mostrar('ia'); $('#pregunta').focus();
+    pagina = null; mostrar('ia');
+    await cargarIA().catch(e => { $('#ia-config-estado').innerHTML = `<span class="error">${esc(e.message)}</span>`; });
+    $('#pregunta').focus();
   }
-  $('#form-ia').addEventListener('submit', async e => {
-    e.preventDefault();
-    const q = $('#pregunta').value.trim(); if (!q) return;
-    $('#respuesta-ia').textContent = 'Pensando con tus páginas…';
+
+  // ---------- Terminal (ejecutor de comandos con salida en vivo)
+  const histTerm = []; let histPos = 0; let procActual = null; let termActiva = false;
+  try { histTerm.push(...JSON.parse(sessionStorage.getItem('beedocs.term') || '[]')); histPos = histTerm.length; } catch { /* nada */ }
+  function escribirTerm(texto, clase) {
+    const pre = $('#term-salida');
+    const pegado = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
+    const s = document.createElement('span'); if (clase) s.className = clase; s.textContent = texto; pre.appendChild(s);
+    if (pegado) pre.scrollTop = pre.scrollHeight;
+  }
+  async function vistaTerminal() {
+    if (pagina) await guardar();
+    pagina = null; mostrar('terminal');
+    const t = await api('GET', '/api/terminal');
+    termActiva = t.activa;
+    $('#term-estado').className = 'aviso ' + (t.activa ? 'local' : 'apagada');
+    $('#term-estado').textContent = t.activa ? `Terminal PRENDIDA en ${t.plataforma} · timeout ${t.timeout_s} s · cada comando deja recibo.` : t.motivo;
+    $('#term-cwd').placeholder = t.cwd;
+    $('#form-term button').disabled = !t.activa; $('#term-comando').disabled = !t.activa;
+    if (t.activa) $('#term-comando').focus();
+  }
+  async function correrComando(comando) {
+    if (!termActiva) { escribirTerm('La terminal está apagada (BEEDOCS_TERMINAL=1 la prende).\n', 'err'); return; }
+    if (procActual) { escribirTerm('Ya hay un comando corriendo; mátalo o espera.\n', 'err'); return; }
+    if (histTerm[histTerm.length - 1] !== comando) histTerm.push(comando);
+    histTerm.splice(0, Math.max(0, histTerm.length - 200)); histPos = histTerm.length;
+    try { sessionStorage.setItem('beedocs.term', JSON.stringify(histTerm)); } catch { /* nada */ }
+    escribirTerm(`$ ${comando}\n`, 'cmd');
+    let p;
+    try { p = await api('POST', '/api/terminal', { comando, cwd: $('#term-cwd').value.trim() || undefined }); }
+    catch (e) { escribirTerm(e.message + '\n', 'err'); bee('failed'); return; }
+    procActual = p.id; $('#term-matar').disabled = false; bee('running');
     try {
-      const r = await api('POST', '/api/preguntar', { pregunta: q });
-      $('#respuesta-ia').innerHTML = inline(r.respuesta) + `<p class="nota">Modelo: ${esc(r.modelo)} · Fuentes: ${r.fuentes.map(s => `<a href="#/p/${esc(s)}">${esc(s)}</a>`).join(', ') || 'ninguna'}</p>`;
-    } catch (err) {
-      $('#respuesta-ia').innerHTML = `<span class="error">${esc(err.message)}</span>`;
-    }
+      const r = await fetch('/api/terminal/' + p.id, { headers: token ? { 'X-BeeDocs-Token': token } : {} });
+      const lector = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
+      for (;;) {
+        const { value, done } = await lector.read(); if (done) break;
+        buf += dec.decode(value, { stream: true });
+        let k;
+        while ((k = buf.indexOf('\n\n')) !== -1) {
+          const bloque = buf.slice(0, k); buf = buf.slice(k + 2);
+          const ev = bloque.match(/^event: (.*)$/m)?.[1]; const d = bloque.match(/^data: (.*)$/m)?.[1];
+          if (!ev || d == null) continue;
+          const datos = JSON.parse(d);
+          if (ev === 'stdout') escribirTerm(datos);
+          else if (ev === 'stderr') escribirTerm(datos, 'err');
+          else if (ev === 'fin') { escribirTerm(`[salió con código ${datos.codigo ?? '—'}${datos.senal ? ' · ' + datos.senal : ''} · ${datos.duracion_ms} ms]\n`, datos.codigo === 0 ? 'fin' : 'err'); bee(datos.codigo === 0 ? 'jumping' : 'failed'); }
+        }
+      }
+    } catch (e) { escribirTerm(`[stream cortado: ${e.message}]\n`, 'err'); }
+    procActual = null; $('#term-matar').disabled = true;
+  }
+  $('#form-term').addEventListener('submit', e => { e.preventDefault(); const c = $('#term-comando').value.trim(); if (!c) return; $('#term-comando').value = ''; correrComando(c); });
+  $('#term-comando').addEventListener('keydown', e => {
+    if (e.key === 'ArrowUp' && histPos > 0) { e.preventDefault(); $('#term-comando').value = histTerm[--histPos]; }
+    if (e.key === 'ArrowDown') { e.preventDefault(); histPos = Math.min(histPos + 1, histTerm.length); $('#term-comando').value = histTerm[histPos] || ''; }
   });
+  $('#term-matar').addEventListener('click', () => { if (procActual) api('POST', `/api/terminal/${procActual}/matar`).catch(e => escribirTerm(e.message + '\n', 'err')); });
+  $('#term-limpiar').addEventListener('click', () => { $('#term-salida').textContent = ''; });
 
   // ---------- Rutas
   async function rutear() {
@@ -414,6 +575,7 @@
       if (h === '#/grafo') return await vistaGrafo();
       if (h === '#/recibos') return await vistaRecibos();
       if (h === '#/ia') return await vistaIA();
+      if (h === '#/terminal') return await vistaTerminal();
       const lista = await cargarLista();
       if (lista[0]) location.hash = '#/p/' + (lista.find(p => p.slug === 'inicio') || lista[0]).slug;
     } catch (e) {
@@ -426,7 +588,7 @@
   (async () => {
     await cargarLista();
     const s = await api('GET', '/api/salud').catch(() => null);
-    if (s) $('#estado-servidor').textContent = `v${s.version} · ${s.paginas} páginas · ${s.recibos.ok ? 'recibos ✓' : 'recibos ⚠️'}${s.protegido ? ' · 🔒' : ''}`;
+    if (s) $('#estado-servidor').textContent = `v${s.version} · ${s.paginas} páginas · ${s.recibos.ok ? 'recibos ✓' : 'recibos ⚠️'}${s.protegido ? ' · 🔒' : ''} · IA ${s.ia.nube ? '☁' : '🏠'} ${s.ia.proveedor}${s.terminal ? ' · ⌨' : ''}`;
     rutear();
   })();
 })();

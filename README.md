@@ -16,7 +16,9 @@ Gratis para uso personal.
 - Enlaces `[[slug]]`, retroenlaces y grafo.
 - Búsqueda BM25.
 - Recibos encadenados con sha256. Cada cambio deja recibo. El recibo manda, no la nota.
-- IA local que contesta con tus páginas vía Ollama.
+- IA intercambiable: Ollama local o nube (Gemini, OpenAI compatible, Anthropic), con lista viva de modelos.
+- Agente que actúa sobre tus páginas y orquesta otras sillas por INBEEBOX (no borra, no corre comandos solo).
+- Terminal integrada, apagada por default.
 - Aviso opcional al bus INBEEBOX.
 - Token opcional para escribir.
 
@@ -65,10 +67,22 @@ Armar tú mismo: `empaque/construir.sh escritorio` (usa `npx @yao-pkg/pkg` solo 
 | `BEEDOCS_TOKEN` | vacío | Si lo pones, escribir pide token |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama para la IA |
 | `BEEDOCS_MODELO` | `qwen2.5:7b` | Modelo de Ollama |
-| `INBEEBOX_URL` | vacío | Si lo pones, avisa cambios al bus |
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | vacío | Llaves de nube (mandan sobre `datos/ia-llaves.json`) |
+| `BEEDOCS_TERMINAL` | apagada | `1` prende la terminal |
+| `BEEDOCS_TERMINAL_TIMEOUT` | `600` | Segundos máximos por comando |
+| `INBEEBOX_URL` | vacío | Si lo pones, avisa cambios al bus y el agente puede hablar con otras sillas |
 | `INBEEBOX_CANAL` | `ops` | Canal del aviso |
 | `INBEEBOX_SENDER` | `BEEDOCS` | Quién firma el aviso |
 | `INBEEBOX_KEY` | vacío | Llave (header `X-Agent-Key`) |
+
+## IA, agente y terminal (v0.2)
+
+En la vista IA escoges proveedor y modelo. Siempre te dice dónde van tus datos:
+
+- **Ojo:** la IA en la nube suele ser más rápida y puede ser más eficiente, pero tus páginas salen a Internet hacia el proveedor que escojas (Gemini, OpenAI, Anthropic, DeepSeek…).
+- **IA local:** tus datos se quedan en tu máquina. No sale nada a Internet ni a ninguna empresa externa — ni siquiera a iArtLabs.
+
+Modo **Agente**: crea, edita y agrega a páginas, y manda encargos por INBEEBOX. No borra ni corre comandos: los propone y tú das clic. La terminal está apagada hasta que pongas `BEEDOCS_TERMINAL=1`. Detalle en [MANUAL.md](MANUAL.md) §17–19.
 
 ## Estructura
 

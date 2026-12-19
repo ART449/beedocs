@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BeeDocs by iArtLabs</title>
 <link rel="stylesheet" href="/estilo.css">
+<link rel="stylesheet" href="/companion.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🐝%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -17,6 +18,7 @@
     <button data-vista="grafo">◎ Grafo</button>
     <button data-vista="recibos">🧾 Recibos</button>
     <button data-vista="ia">🐝 Preguntar a la IA</button>
+    <button data-vista="terminal">⌨ Terminal</button>
   </nav>
   <div class="titulo-lista"><span>Páginas</span><button id="nueva" title="Nueva página">＋</button></div>
   <ul id="lista"></ul>
@@ -57,10 +59,39 @@
   </section>
 
   <section id="vista-ia" hidden>
-    <h1>🐝 Preguntar a la IA</h1>
-    <p class="nota">Contesta con tus páginas, usando la IA local (Ollama). Nada sale de tus máquinas.</p>
-    <form id="form-ia"><textarea id="pregunta" rows="3" placeholder="¿Qué licencia lleva INBEEBOX público?"></textarea><button>Preguntar</button></form>
-    <div id="respuesta-ia" class="respuesta"></div>
+    <h1>🐝 IA de BeeDocs</h1>
+    <form id="ia-config" class="ia-config" autocomplete="off">
+      <label>Proveedor <select id="ia-proveedor">
+        <option value="ollama">Ollama (local)</option><option value="gemini">Gemini</option>
+        <option value="openai">OpenAI compatible</option><option value="anthropic">Anthropic</option></select></label>
+      <label id="ia-base-caja" hidden>base_url <input id="ia-base" type="url" placeholder="https://api.openai.com/v1"></label>
+      <label id="ia-llave-caja" hidden>Llave <input id="ia-llave" type="password" placeholder="pega tu llave" autocomplete="new-password"></label>
+      <label>Modelo <select id="ia-modelo"><option value="">— escoge —</option></select></label>
+      <button type="button" id="ia-refrescar" title="Pedir la lista viva de modelos">↻</button>
+      <button id="ia-guardar">Guardar</button>
+      <span id="ia-config-estado" class="nota"></span>
+    </form>
+    <p id="ia-aviso" class="aviso"></p>
+    <div class="ia-modo" role="radiogroup" aria-label="Modo">
+      <label><input type="radio" name="ia-modo" value="preguntar" checked> Solo preguntar</label>
+      <label><input type="radio" name="ia-modo" value="agente"> Agente (puede editar páginas y hablar a INBEEBOX)</label>
+    </div>
+    <div class="ia-cuerpo">
+      <div class="ia-chat-col">
+        <div id="ia-chat" class="ia-chat" aria-live="polite"></div>
+        <form id="form-ia"><textarea id="pregunta" rows="3" placeholder="¿Qué licencia lleva INBEEBOX público?  (Enter manda, Shift+Enter salto)"></textarea>
+          <div class="fila"><button>Mandar</button><button type="button" id="ia-limpiar" class="secundario">Limpiar chat</button></div></form>
+      </div>
+      <div id="beeDock" class="bee-dock"></div>
+    </div>
+  </section>
+
+  <section id="vista-terminal" hidden>
+    <h1>⌨ Terminal</h1>
+    <p id="term-estado" class="aviso"></p>
+    <div class="term-barra"><label>cwd <input id="term-cwd" placeholder="(carpeta del servidor)"></label><button type="button" id="term-matar" disabled>Matar</button><button type="button" id="term-limpiar" class="secundario">Limpiar</button></div>
+    <pre id="term-salida" class="term-salida" tabindex="0"></pre>
+    <form id="form-term" class="term-entrada"><span>$</span><input id="term-comando" autocomplete="off" spellcheck="false" placeholder="comando… (↑ ↓ historial)"><button>Correr</button></form>
   </section>
 </main>
 
@@ -68,5 +99,6 @@
 <script src="/bloques.js"></script>
 <script src="/widgets.js"></script>
 <script src="/app.js"></script>
+<script src="/companion.js"></script>
 </body>
 </html>

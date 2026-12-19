@@ -19,10 +19,19 @@ Nunca subas llaves, tokens, IPs del cluster, `.env` ni `datos/`. No copies la b�
 ## Regla 5 — Pruebas
 `npm test` tiene que pasar antes de cada commit.
 
+## Regla 6 — Terminal apagada por default
+La terminal de BeeDocs solo se prende con `BEEDOCS_TERMINAL=1`, y fuera de localhost exige además `BEEDOCS_TOKEN`. No cambies ese default. El agente de IA nunca ejecuta comandos: solo los propone (`proponer_comando`) y Art decide con un clic. El agente tampoco tiene herramienta de borrar.
+
+## Regla 7 — Las llaves de IA no salen del servidor
+Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibos. Se guardan en `datos/ia-llaves.json` (0600) o en variables de entorno.
+
 ## Cómo está armado
 - `server.js` — API y servidor estático.
 - `lib/store.js` — páginas en Markdown con frontmatter.
 - `lib/buscar.js` — búsqueda BM25.
 - `lib/recibos.js` — recibos encadenados con sha256.
-- `public/` — interfaz: editor de bloques (`app.js`), Markdown↔bloques (`bloques.js`), bloques Colmena (`widgets.js`).
+- `lib/ia.js` — proveedores de IA (ollama, gemini, openai compatible, anthropic).
+- `lib/agente.js` — ciclo del agente (protocolo JSON en texto, máx. 6 pasos).
+- `lib/terminal.js` — ejecutor de comandos con SSE y candados.
+- `public/` — interfaz: editor de bloques (`app.js`), Markdown↔bloques (`bloques.js`), bloques Colmena (`widgets.js`), mascota CyberBee × OctoHype (`companion.js`, `mascotas/`).
 - `paginas/` — páginas de ejemplo que se siembran la primera vez.
