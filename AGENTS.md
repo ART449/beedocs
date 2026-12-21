@@ -22,12 +22,17 @@ Nunca subas llaves, tokens, IPs del cluster, `.env` ni `datos/`. No copies la b�
 ## Regla 6 — Terminal apagada por default
 La terminal de BeeDocs solo se prende con `BEEDOCS_TERMINAL=1`, y fuera de localhost exige además `BEEDOCS_TOKEN`. No cambies ese default. El agente de IA nunca ejecuta comandos: solo los propone (`proponer_comando`) y Art decide con un clic. El agente tampoco tiene herramienta de borrar.
 
+## Regla 6b — Fuera de la máquina, token
+Si BeeDocs escucha fuera de `127.0.0.1`/`localhost` sin `BEEDOCS_TOKEN`, no arranca. No quites ese candado. Las herramientas del laboratorio corren por la terminal: mismos candados y mismo recibo.
+
 ## Regla 7 — Las llaves de IA no salen del servidor
 Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibos. Se guardan en `datos/ia-llaves.json` (0600) o en variables de entorno.
 
 ## Cómo está armado
 - `server.js` — API y servidor estático.
-- `lib/store.js` — páginas en Markdown con frontmatter.
+- `lib/store.js` — páginas en Markdown con frontmatter (aguanta CRLF, BOM y frontmatter doble).
+- `lib/propiedades.js` — propiedades fijas (categoria, estado, dueno, fecha): alias de Notion, deducción y completar sin pisar.
+- `lib/laboratorio.js` — registro de herramientas (`herramientas/` y `datos/herramientas/`) que corren por la terminal.
 - `lib/buscar.js` — búsqueda BM25.
 - `lib/recibos.js` — recibos encadenados con sha256.
 - `lib/ia.js` — proveedores de IA (ollama, gemini, openai compatible, anthropic).
@@ -35,4 +40,6 @@ Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibo
 - `lib/terminal.js` — ejecutor de comandos con SSE y candados.
 - `lib/agenda.js` — agenda: eventos programados, repetición y motor con reloj inyectable (`datos/agenda.json`).
 - `public/` — interfaz: editor de bloques (`app.js`), Markdown↔bloques (`bloques.js`), bloques Colmena (`widgets.js`), mascota CyberBee × OctoHype (`companion.js`, `mascotas/`).
-- `paginas/` — páginas de ejemplo que se siembran la primera vez.
+- `paginas/` — páginas de ejemplo que se siembran la primera vez. Genéricas: nada personal de nadie.
+- `paginas-colmena/` — páginas de La Colmena; solo se siembran con `BEEDOCS_PAQUETE=colmena`.
+- `herramientas/` — herramientas de ejemplo del laboratorio (genéricas). Las de cada quien van en `datos/herramientas/`.

@@ -20,6 +20,7 @@
     <button data-vista="recibos">🧾 Recibos</button>
     <button data-vista="ia">🐝 Preguntar a la IA</button>
     <button data-vista="terminal">⌨ Terminal</button>
+    <button data-vista="laboratorio">🧪 Laboratorio</button>
   </nav>
   <div class="titulo-lista"><span>Páginas</span><button id="nueva" title="Nueva página">＋</button></div>
   <ul id="lista"></ul>
@@ -42,6 +43,7 @@
 
   <section id="vista-tabla" hidden>
     <h1>▦ Vista tabla</h1>
+    <p class="nota"><span id="props-faltan"></span> <button type="button" id="completar-props" class="secundario">Completar propiedades</button></p>
     <div class="filtros"><label>Categoría <select id="filtro-cat"><option value="">Todas</option></select></label>
       <input id="filtro-texto" placeholder="Filtrar filas…"></div>
     <div class="tabla-envoltura"><table id="tabla-db"></table></div>
@@ -106,6 +108,26 @@
     <div class="term-barra"><label>cwd <input id="term-cwd" placeholder="(carpeta del servidor)"></label><button type="button" id="term-matar" disabled>Matar</button><button type="button" id="term-limpiar" class="secundario">Limpiar</button></div>
     <pre id="term-salida" class="term-salida" tabindex="0"></pre>
     <form id="form-term" class="term-entrada"><span>$</span><input id="term-comando" autocomplete="off" spellcheck="false" placeholder="comando… (↑ ↓ historial)"><button>Correr</button></form>
+  </section>
+  <section id="vista-laboratorio" hidden>
+    <h1>🧪 Laboratorio</h1>
+    <p class="nota">Aquí se prueba todo lo que construimos. Cada herramienta es una carpeta con un <code>herramienta.json</code>: las de BeeDocs en <code>herramientas/</code> y las tuyas en <code>datos/herramientas/</code>. Manual en la página <a href="#/p/laboratorio">Laboratorio</a> y en MANUAL.md.</p>
+    <p id="lab-estado" class="aviso"></p>
+    <ul id="lab-lista" class="lab-lista"></ul>
+    <details class="lab-alta"><summary>＋ Registrar herramienta</summary>
+      <form id="lab-form" class="lab-form">
+        <label>Carpeta (id) <input name="id" required pattern="[a-z0-9][a-z0-9-]{0,59}" placeholder="pit-stop"></label>
+        <label>Nombre <input name="nombre" required maxlength="80" placeholder="Pit Stop"></label>
+        <label>Icono <input name="icono" maxlength="4" placeholder="🛠"></label>
+        <label>Descripción <input name="descripcion" maxlength="300"></label>
+        <label>Comando <input name="comando" required placeholder="python pits.py probe"></label>
+        <label>Comando para probar <input name="probar" placeholder="python pits.py --probar"></label>
+        <label>Carpeta donde corre <input name="cwd" placeholder="raiz, datos, herramienta o ruta completa"></label>
+        <label>Página del manual (slug) <input name="pagina" placeholder="pit-stop"></label>
+        <label>Etiquetas <input name="etiquetas" placeholder="cluster, agentes"></label>
+        <button>Registrar</button> <span id="lab-form-estado" class="nota"></span>
+      </form>
+    </details>
   </section>
 </main>
 

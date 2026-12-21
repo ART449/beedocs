@@ -15,5 +15,5 @@ if %MAYOR% LSS 20 (
   exit /b 1
 )
 if not exist datos\paginas mkdir datos\paginas
-echo Listo. Para arrancar abre arrancar.bat
+echo Listo. Para arrancar abre arrancar.bat  (con terminal y laboratorio: arrancar-terminal.bat)
 pause

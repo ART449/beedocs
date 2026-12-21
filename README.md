@@ -36,11 +36,11 @@ Necesitas Node 20 o más nuevo: https://nodejs.org
 
 **Windows**
 
-Doble clic en `instalar.bat` y luego en `arrancar.bat`.
+Doble clic en `instalar.bat` y luego en `arrancar.bat`. Con terminal y laboratorio: `arrancar-terminal.bat` (o `./arrancar-terminal.sh`).
 
 Abre http://127.0.0.1:3880
 
-La primera vez se siembran páginas de ejemplo. No se instala nada fuera de la carpeta del repo.
+La primera vez se siembran páginas de ejemplo (genéricas, nada de nadie). No se instala nada fuera de la carpeta del repo.
 
 ## Instalar sin Node (ejecutables y APK)
 
@@ -65,11 +65,16 @@ Armar tú mismo: `empaque/construir.sh escritorio` (usa `npx @yao-pkg/pkg` solo 
 | `BEEDOCS_PUERTO` | `3880` | Puerto |
 | `BEEDOCS_HOST` | `127.0.0.1` | Interfaz. Solo local por default |
 | `BEEDOCS_DATOS` | `./datos` | Carpeta de datos |
-| `BEEDOCS_TOKEN` | vacío | Si lo pones, escribir pide token |
+| `BEEDOCS_TOKEN` | vacío | Si lo pones, escribir pide token. **Obligatorio** si escuchas fuera de la máquina |
+| `BEEDOCS_HOST_EXTRA` | vacío | Direcciones extra, separadas por coma (ej. `127.0.0.1` junto a Tailscale) |
+| `BEEDOCS_SIN_TOKEN` | apagado | `1` deja arrancar abierto a la red sin token (bajo tu riesgo) |
+| `BEEDOCS_DUENO` | vacío | Dueño de las páginas (si no, `datos/config.json` desde la vista tabla) |
+| `BEEDOCS_COMPLETAR` | prendido | `0` no completa propiedades al arrancar |
+| `BEEDOCS_PAQUETE` | vacío | `colmena` siembra también `paginas-colmena/` |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama para la IA |
 | `BEEDOCS_MODELO` | `qwen2.5:7b` | Modelo de Ollama |
 | `GEMINI_API_KEY` / `OPENAI_API_KEY` / `ANTHROPIC_API_KEY` | vacío | Llaves de nube (mandan sobre `datos/ia-llaves.json`) |
-| `BEEDOCS_TERMINAL` | apagada | `1` prende la terminal |
+| `BEEDOCS_TERMINAL` | apagada | `1` prende la terminal y el laboratorio |
 | `BEEDOCS_TERMINAL_TIMEOUT` | `600` | Segundos máximos por comando |
 | `INBEEBOX_URL` | vacío | Si lo pones, avisa cambios al bus y el agente puede hablar con otras sillas |
 | `INBEEBOX_CANAL` | `ops` | Canal del aviso |
@@ -84,6 +89,11 @@ En la vista IA escoges proveedor y modelo. Siempre te dice dónde van tus datos:
 - **IA local:** tus datos se quedan en tu máquina. No sale nada a Internet ni a ninguna empresa externa — ni siquiera a iArtLabs.
 
 Modo **Agente**: crea, edita y agrega a páginas, y manda encargos por INBEEBOX. No borra ni corre comandos: los propone y tú das clic. La terminal está apagada hasta que pongas `BEEDOCS_TERMINAL=1`. Detalle en [MANUAL.md](MANUAL.md) §17–19.
+
+## Propiedades y laboratorio (v0.3)
+
+- Cada página trae **categoría, estado, dueño y fecha**. Las nuevas nacen con las cuatro; al arrancar se llenan las que falten (nunca se pisa nada, con respaldo y recibo). El dueño se pone una vez en ▦ Vista tabla → Completar propiedades. Detalle en [MANUAL.md](MANUAL.md) §7.
+- **🧪 Laboratorio:** cada herramienta que construyas se registra con un `herramienta.json` y se corre o se prueba con un clic, con recibo. Detalle en [MANUAL.md](MANUAL.md) §21.
 
 ## Agenda (v0.2)
 

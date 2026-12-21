@@ -1,0 +1,6 @@
+# Páginas y scripts siempre con LF, también en Windows (el lector aguanta CRLF, pero así no se ensucian).
+*.md text eol=lf
+*.js text eol=lf
+*.json text eol=lf
+*.sh text eol=lf
+*.bat -text
