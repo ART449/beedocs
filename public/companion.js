@@ -5,7 +5,7 @@
 (() => {
   'use strict';
   const NOMBRES = {
-    idle: 'En reposo', waving: 'Hola, Art', waiting: 'Te escucho', running: 'Trabajando',
+    idle: 'En reposo', waving: 'Hola', waiting: 'Te escucho', running: 'Trabajando',
     review: 'Revisando', jumping: 'Listo', failed: 'Algo falló', 'running-left': 'Atrás', 'running-right': 'Adelante',
   };
   const TEMPORALES = { jumping: 3200, failed: 8000, waving: 3200, 'running-left': 1800, 'running-right': 1800 };
@@ -63,7 +63,7 @@
     }
   };
 
-  window.BeeCompanion = { set };
+  window.BeeCompanion = { set, nombre: n => { NOMBRES.waving = n ? `Hola, ${n}` : 'Hola'; if (actual === 'waving') etiqueta.textContent = NOMBRES.waving; } };
   window.addEventListener('bee-state', e => set(e.detail));
   window.addEventListener('hashchange', () => { acomodar(); set('running-right'); });
   reducido.addEventListener('change', () => set(actual));

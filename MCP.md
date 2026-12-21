@@ -53,7 +53,7 @@ claude mcp add beedocs -e BEEDOCS_QUIEN=memo -- node /ruta/a/beedocs/mcp.js
   "mcpServers": {
     "beedocs": {
       "command": "node",
-      "args": ["D:\\BeeDocs\\mcp.js"],
+      "args": ["C:\\ruta\\a\\BeeDocs\\mcp.js"],
       "env": { "BEEDOCS_URL": "http://127.0.0.1:3880", "BEEDOCS_QUIEN": "memo" }
     }
   }

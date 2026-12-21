@@ -1,0 +1,9 @@
+{
+  "nombre": "Pruebas de BeeDocs",
+  "descripcion": "Corre todas las pruebas de BeeDocs (node --test). Si salen en verde, BeeDocs está sano.",
+  "icono": "🧪",
+  "comando": "node --test \"tests/*.test.js\"",
+  "cwd": "raiz",
+  "pagina": "laboratorio",
+  "etiquetas": ["beedocs", "pruebas"]
+}

@@ -49,7 +49,7 @@ Ejemplo:
 ```json
 {"component":{"type":"status_panel","title":"Estado del cluster","items":[
   {"label":"INBEEBOX","status":"done","detail":"bus arriba"},
-  {"label":"GitBee","status":"warning","detail":"revisar Necua"}
+  {"label":"Respaldo","status":"warning","detail":"revisar servidor"}
 ]}}
 ```
 
@@ -57,11 +57,20 @@ En el archivo `.md` es un bloque con la etiqueta `colmena-ui`. Si el JSON está 
 
 ## 7. Propiedades
 
-Debajo del título: categoría, estado, dueño y fecha. Con **＋ Agregar propiedad** creas otras (ej. `prioridad`). Van en el frontmatter del `.md`.
+Debajo del título: **categoría, estado, dueño y fecha**. Con **＋ Agregar propiedad** creas otras (ej. `prioridad`). Van en el frontmatter del `.md`. Una propiedad vacía se ve con borde amarillo.
+
+Se llenan solas:
+
+- **Página nueva:** categoría por su nombre (ej. "Brief…" → `comercial`), estado `borrador`, dueño de esta instalación y fecha de hoy. Lo que tú pongas manda.
+- **Al arrancar:** BeeDocs revisa todas las páginas y llena SOLO lo que falte (nunca pisa un valor). Categoría por el nombre de la página (`comercial`, `tablero`, `catalogo`, `guia`, `doctrina`, `handoff`, `agenda`, `creativo` o `general`), estado `por revisar`, fecha de creación del archivo. Antes de tocar un archivo lo copia tal cual a `datos/respaldos/propiedades-<fecha>/` y deja recibo `completar`. Se apaga con `BEEDOCS_COMPLETAR=0`.
+- **Páginas migradas (Notion y otras):** reconoce `Status`, `Category`, `Owner`, `Created`, `Fecha de creación`, `Responsable`, etc., en el frontmatter o como líneas `Clave: valor` debajo del `# Título`, y las guarda con su nombre fijo.
+- **Dueño:** nunca se inventa. En **▦ Vista tabla → Completar propiedades** te lo pregunta una vez, lo guarda en `datos/config.json` y lo pone en las páginas que no lo tengan. También vale `BEEDOCS_DUENO=Art`.
+
+También repara archivos con saltos de línea de Windows (CRLF), BOM o un frontmatter doble (pasaba cuando una versión vieja no leía el CRLF: salían vacías hasta las propiedades que sí estaban).
 
 ## 8. Vista tabla
 
-**▦ Vista tabla** en la barra lateral: todas las páginas como base de datos. Filtras por categoría y por texto.
+**▦ Vista tabla** en la barra lateral: todas las páginas como base de datos. Filtras por categoría y por texto. Arriba dice cuántas propiedades faltan y trae el botón **Completar propiedades**.
 
 ## 9. Enlaces y grafo
 
@@ -87,7 +96,9 @@ Para que solo quien tenga el token pueda escribir, arranca con `BEEDOCS_TOKEN`:
 BEEDOCS_TOKEN=mi-token ./arrancar.sh
 ```
 
-En Windows: `set BEEDOCS_TOKEN=mi-token` antes de `arrancar.bat`. El navegador te lo pide al guardar. Si abres BeeDocs a la red (`BEEDOCS_HOST=0.0.0.0`), usa token.
+En Windows: `set BEEDOCS_TOKEN=mi-token` antes de `arrancar.bat`. El navegador te lo pide al guardar.
+
+**Si BeeDocs escucha fuera de tu máquina** (`BEEDOCS_HOST` o `BEEDOCS_HOST_EXTRA` que no sea `127.0.0.1`/`localhost`, por ejemplo `0.0.0.0` o tu IP de Tailscale), **no arranca sin `BEEDOCS_TOKEN`**. Si de verdad lo quieres abierto (red de laboratorio aislada), `BEEDOCS_SIN_TOKEN=1` lo salta bajo tu riesgo.
 
 Para escuchar en Tailscale y además local en la misma máquina: `BEEDOCS_HOST=<tu IP de Tailscale>` y `BEEDOCS_HOST_EXTRA=127.0.0.1`.
 
@@ -171,8 +182,8 @@ La mascota **CyberBee × OctoHype** vive junto al chat y se mueve con lo que hac
 
 Vista **⌨ Terminal**. Ejecuta comandos con salida en vivo (no es una TTY completa: nada interactivo tipo `vim`).
 
-- **Apagada por default.** Se prende arrancando con `BEEDOCS_TERMINAL=1`.
-- Si BeeDocs escucha fuera de `127.0.0.1`/`localhost`, además exige `BEEDOCS_TOKEN`.
+- **Apagada por default.** Se prende con **`arrancar-terminal.bat`** (Windows) o **`./arrancar-terminal.sh`**, o arrancando con `BEEDOCS_TERMINAL=1`.
+- Desde la misma máquina (`127.0.0.1`) basta con que esté prendida, aunque BeeDocs escuche también en Tailscale. Desde otra máquina exige `BEEDOCS_TOKEN`. (Antes se bloqueaba también en la misma máquina si `BEEDOCS_HOST` era la IP de Tailscale.)
 - Cada comando deja recibo (`terminal`: comando, carpeta, código de salida, quién).
 - Timeout de 10 min (`BEEDOCS_TERMINAL_TIMEOUT`, en segundos). Guarda máximo 1 MB de salida por proceso.
 - ↑ ↓ recorren el historial. **Matar** termina el proceso.
@@ -194,3 +205,47 @@ Vista **📅 Agenda**. Ves el mes (‹ Hoy ›) y abajo la semana. Arriba dice l
 El servidor revisa cada 30 s. Si estuvo apagado, al arrancar corre **una vez** lo que se venció en las últimas 24 h (marcado "tarde") y lo más viejo solo lo marca "perdido": no hay ráfagas. Sin `INBEEBOX_URL`, un BZZ falla con el error guardado en el evento (lo ves en el aviso), no en silencio. Cada disparo deja recibo `agenda` con el resultado o el error.
 
 El agente también programa: "mañana a las 9 despierta a la Colmena" usa su herramienta `programar`. No puede borrar eventos.
+
+## 21. Laboratorio: probar y agregar herramientas
+
+BeeDocs es el laboratorio donde se prueba todo lo que vamos construyendo. Vista **🧪 Laboratorio**.
+
+- Cada herramienta es una **carpeta con un `herramienta.json`**. Las que trae BeeDocs viven en `herramientas/` (genéricas, van en el repo). **Las tuyas en `datos/herramientas/<id>/`** (nunca al repo). Si una tuya se llama igual que una de BeeDocs, gana la tuya.
+- **▶ Correr** y **✓ Probar** las mandan a la Terminal: necesita la terminal prendida (`arrancar-terminal.bat`), cada corrida deja recibo `terminal` con `quien: laboratorio:<id>:<acción>`.
+- **＋ Registrar herramienta** escribe el `herramienta.json` por ti (pide la terminal prendida, deja recibo `herramienta`).
+- Si un `herramienta.json` está mal, la tarjeta sale en rojo con el motivo y no corre.
+
+Formato (`herramientas/_plantilla/herramienta.json` es la plantilla):
+
+```json
+{
+  "nombre": "Pit Stop",
+  "descripcion": "Releva al agente cansado por uno nuevo.",
+  "icono": "🛠",
+  "comando": "python3 pits.py probe",
+  "comando_windows": "python pits.py probe",
+  "probar": "python3 pits.py --probar",
+  "cwd": "herramienta",
+  "pagina": "pit-stop",
+  "etiquetas": ["agentes"]
+}
+```
+
+| Campo | Qué es |
+|---|---|
+| `nombre`, `comando` | Obligatorios |
+| `probar` | Comando del botón ✓ Probar (opcional) |
+| `comando_windows`, `probar_windows` | Versión para Windows si cambia |
+| `cwd` | `raiz` (carpeta de BeeDocs, default), `datos`, `herramienta` (su carpeta) o ruta completa |
+| `pagina` | Slug de la página de BeeDocs con su manual |
+
+En los comandos puedes usar `{raiz}`, `{datos}` y `{herramienta}`.
+
+Trae dos de ejemplo: **Pruebas de BeeDocs** (`node --test`) y **Verificar recibos**. En los ejecutables (pkg) las herramientas de BeeDocs no corren porque viven dentro del ejecutable; las tuyas sí.
+
+## 22. Versión pública y paquete Colmena
+
+- Una instalación nueva siembra solo `paginas/`: Inicio, Ejemplo de bloques, Manual rápido, Guía para agentes y Laboratorio. Nada de nadie.
+- `BEEDOCS_PAQUETE=colmena` agrega `paginas-colmena/` (Reglas de las sillas de La Colmena) la primera vez.
+- Tus páginas, recibos, agenda, llaves, config y herramientas viven en `datos/`, que no sube al repo (`.gitignore`).
+

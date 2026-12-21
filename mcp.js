@@ -87,11 +87,11 @@ const HERRAMIENTAS = [
   },
   {
     name: 'borrar_pagina', title: 'Borrar página',
-    description: 'Borra una página. Candado: "confirmar" debe ser exactamente "BORRAR <slug>" y solo con GO de Art. Deja recibo.',
+    description: 'Borra una página. Candado: "confirmar" debe ser exactamente "BORRAR <slug>" y solo con el sí del dueño. Deja recibo.',
     inputSchema: { type: 'object', properties: { slug: slugProp, confirmar: { type: 'string', description: 'Exactamente: BORRAR <slug>' } }, required: ['slug', 'confirmar'] },
     annotations: { destructiveHint: true },
     run: async ({ slug, confirmar }) => {
-      if (confirmar !== `BORRAR ${slug}`) throw new Error(`Candado: para borrar escribe exactamente "BORRAR ${slug}" (y solo con GO de Art).`);
+      if (confirmar !== `BORRAR ${slug}`) throw new Error(`Candado: para borrar escribe exactamente "BORRAR ${slug}" (y solo con el sí del dueño).`);
       return api('DELETE', `/api/paginas/${encodeURIComponent(slug)}`);
     },
   },
@@ -152,11 +152,11 @@ const HERRAMIENTAS = [
   },
   {
     name: 'cancelar_programado', title: 'Cancelar evento programado',
-    description: 'Borra un evento de la agenda. Candado: "confirmar" debe ser exactamente "CANCELAR <id>" y solo con GO de Art. Deja recibo.',
+    description: 'Borra un evento de la agenda. Candado: "confirmar" debe ser exactamente "CANCELAR <id>" y solo con el sí del dueño. Deja recibo.',
     inputSchema: { type: 'object', properties: { id: { type: 'string' }, confirmar: { type: 'string', description: 'Exactamente: CANCELAR <id>' } }, required: ['id', 'confirmar'] },
     annotations: { destructiveHint: true },
     run: async ({ id, confirmar }) => {
-      if (confirmar !== `CANCELAR ${id}`) throw new Error(`Candado: para cancelar escribe exactamente "CANCELAR ${id}" (y solo con GO de Art).`);
+      if (confirmar !== `CANCELAR ${id}`) throw new Error(`Candado: para cancelar escribe exactamente "CANCELAR ${id}" (y solo con el sí del dueño).`);
       if (!/^[a-f0-9]{12}$/.test(id)) throw new Error('id inválido');
       return api('DELETE', `/api/agenda/${id}`);
     },

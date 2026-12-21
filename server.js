@@ -13,10 +13,12 @@ const { crearIndice, buscar } = require('./lib/buscar');
 const { Recibos } = require('./lib/recibos');
 const { IA } = require('./lib/ia');
 const { correrAgente } = require('./lib/agente');
-const { Terminal, candado: candadoTerminal } = require('./lib/terminal');
+const { Terminal, candado: candadoTerminal, esLocal } = require('./lib/terminal');
 const { Agenda, ocurrencias, parsearCuando, aCuando } = require('./lib/agenda');
+const { completar: completarFijas, FIJAS, categoriaPorNombre } = require('./lib/propiedades');
+const { Laboratorio } = require('./lib/laboratorio');
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const RAIZ = __dirname;
 // Empaquetado (pkg): los assets viven en el snapshot (solo lectura) y los datos
 // van en "BeeDocs-datos" junto al ejecutable, que sí es escribible.
@@ -42,17 +44,64 @@ const ia = new IA({ datos: DATOS, ollamaUrl: OLLAMA_URL, modeloOllama: MODELO })
 let indice = crearIndice(almacen.listar());
 const reindexar = () => { indice = crearIndice(almacen.listar()); };
 
-// Primera vez: copia las páginas de ejemplo.
+// Configuración local de esta instalación (datos/config.json, nunca al repo). Hoy: el dueño.
+const ARCHIVO_CONFIG = path.join(DATOS, 'config.json');
+function leerConfig() { try { return JSON.parse(fs.readFileSync(ARCHIVO_CONFIG, 'utf8')) || {}; } catch { return {}; } }
+function guardarConfig(c) { fs.writeFileSync(ARCHIVO_CONFIG + '.tmp', JSON.stringify(c, null, 2)); fs.renameSync(ARCHIVO_CONFIG + '.tmp', ARCHIVO_CONFIG); }
+const duenoActual = () => String(process.env.BEEDOCS_DUENO || leerConfig().dueno || '').trim().slice(0, 60);
+
+// Primera vez: copia las páginas de ejemplo. La versión pública siembra SOLO paginas/;
+// el paquete de La Colmena (paginas-colmena/) entra si BEEDOCS_PAQUETE=colmena.
+const PAQUETES = String(process.env.BEEDOCS_PAQUETE || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
 (function sembrar() {
   if (almacen.listar().length) return;
-  const ejemplos = path.join(RAIZ, 'paginas');
-  if (!fs.existsSync(ejemplos)) return;
-  for (const f of fs.readdirSync(ejemplos).filter(x => x.endsWith('.md'))) {
-    fs.copyFileSync(path.join(ejemplos, f), path.join(DATOS, 'paginas', f));
-    recibos.emitir({ accion: 'sembrar', slug: f.slice(0, -3), quien: 'instalador', contenido: fs.readFileSync(path.join(ejemplos, f), 'utf8') });
+  const carpetas = [path.join(RAIZ, 'paginas'), ...PAQUETES.map(p => path.join(RAIZ, 'paginas-' + p.replace(/[^a-z0-9-]/g, '')))];
+  for (const ejemplos of carpetas.filter(c => fs.existsSync(c))) {
+    for (const f of fs.readdirSync(ejemplos).filter(x => x.endsWith('.md'))) {
+      if (fs.existsSync(path.join(DATOS, 'paginas', f))) continue;
+      fs.copyFileSync(path.join(ejemplos, f), path.join(DATOS, 'paginas', f));
+      recibos.emitir({ accion: 'sembrar', slug: f.slice(0, -3), quien: 'instalador', contenido: fs.readFileSync(path.join(ejemplos, f), 'utf8') });
+    }
   }
   reindexar();
 })();
+
+// Propiedades fijas (categoría, estado, dueño, fecha): llena SOLO lo que falte, nunca pisa.
+// Respalda el archivo original en datos/respaldos/propiedades-<fecha>/ y deja recibo por página.
+// También repara archivos con CRLF/BOM o con un frontmatter doble pegado al cuerpo.
+function completarPropiedades({ quien = 'beedocs:propiedades', dueno = duenoActual() } = {}) {
+  const sello = new Date().toISOString().replace(/[:.]/g, '-');
+  const respaldo = path.join(DATOS, 'respaldos', 'propiedades-' + sello);
+  const out = { revisadas: 0, completadas: [], reparadas: [], sin_dueno: [], sin_fecha: [], respaldo: null };
+  for (const p of almacen.listar()) {
+    out.revisadas++;
+    const crudo = almacen.crudo(p.slug);
+    const { valores, origen } = completarFijas(p, { dueno, fechaArchivo: crudo?.mtime });
+    const nuevas = Object.fromEntries(Object.entries(valores).filter(([k]) => origen[k] !== 'pagina'));
+    if (origen.dueno === 'falta') out.sin_dueno.push(p.slug);
+    if (origen.fecha === 'falta') out.sin_fecha.push(p.slug);
+    // "alias": el valor ya se ve, pero se escribe con su nombre fijo para que la tabla y el filtro lo usen.
+    const escribir = Object.keys(nuevas).length > 0 || crudo?.reparar;
+    if (!escribir) continue;
+    fs.mkdirSync(respaldo, { recursive: true }); out.respaldo = respaldo;
+    fs.writeFileSync(path.join(respaldo, p.slug + '.md'), crudo.texto);
+    const { pagina, texto } = almacen.guardar({ slug: p.slug, ...nuevas }, { tocar: false });
+    recibos.emitir({ accion: 'completar', slug: pagina.slug, quien, contenido: texto, detalle: { llenadas: Object.keys(nuevas), reparada: Boolean(crudo?.reparar) } });
+    if (Object.keys(nuevas).length) out.completadas.push({ slug: p.slug, llenadas: nuevas });
+    if (crudo?.reparar) out.reparadas.push(p.slug);
+  }
+  if (out.completadas.length || out.reparadas.length) reindexar();
+  return out;
+}
+
+if (process.env.BEEDOCS_COMPLETAR !== '0') {
+  try {
+    const r = completarPropiedades({ quien: 'arranque' });
+    if (r.completadas.length || r.reparadas.length) console.log(`   propiedades: ${r.completadas.length} páginas completadas, ${r.reparadas.length} reparadas · respaldo en ${r.respaldo}`);
+  } catch (e) { console.log(`   (no pude completar propiedades: ${e.message})`); }
+}
+
+const laboratorio = new Laboratorio({ dirs: [path.join(RAIZ, 'herramientas'), path.join(DATOS, 'herramientas')], raiz: RAIZ, datos: DATOS });
 
 const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.json': 'application/json', '.gif': 'image/gif', '.png': 'image/png' };
 
@@ -148,7 +197,7 @@ async function enviarInbeebox({ canal, texto, menciones, quien, accion = 'inbeeb
 }
 
 // ---------- Herramientas del agente (lógica del servidor directa, sin HTTP a sí mismo)
-// NO hay herramienta de borrar: borrar lo hace solo Art a mano.
+// NO hay herramienta de borrar: borrar lo hace solo el dueño a mano.
 function herramientasAgente(quien) {
   const texto = (v, n) => { if (typeof v !== 'string' || !v.trim()) throw new Error(`falta ${n}`); return v; };
   const leerOError = slug => {
@@ -172,7 +221,7 @@ function herramientasAgente(quien) {
       texto(titulo, 'titulo');
       let slug = slugify(titulo);
       if (almacen.existe(slug)) slug = `${slug.slice(0, 70)}-${Date.now().toString(36).slice(-5)}`;
-      const p = await guardarPagina(quien, slug, { titulo, cuerpo: typeof cuerpo === 'string' ? cuerpo : '', icono: '🐝', ...(typeof categoria === 'string' && categoria ? { categoria } : {}) }, 'crear');
+      const p = await guardarPagina(quien, slug, { ...propiedadesNuevas({ titulo, categoria: typeof categoria === 'string' ? categoria : '' }, slug), titulo, cuerpo: typeof cuerpo === 'string' ? cuerpo : '', icono: '🐝' }, 'crear');
       c.fuentes.add(p.slug); return { slug: p.slug, titulo: p.titulo, recibo: p.recibo.n };
     } },
     editar_pagina: { args: '{slug, cuerpo?, titulo?, propiedades?}', desc: 'cambia cuerpo/título/propiedades de una página que ya existe', fn: async ({ slug, cuerpo, titulo, propiedades }, c) => {
@@ -189,10 +238,10 @@ function herramientasAgente(quien) {
     enlaces: { args: '{slug}', desc: 'enlaces [[ ]] que salen y que entran a la página', fn: ({ slug }) => {
       const p = leerOError(slug); return { salientes: enlacesDe(p.cuerpo), entrantes: retroenlaces(slug).map(x => x.slug) };
     } },
-    proponer_comando: { args: '{comando, por_que}', desc: 'PROPONE un comando para la terminal; NO lo corre, Art decide con un clic', fn: ({ comando, por_que }, c) => {
+    proponer_comando: { args: '{comando, por_que}', desc: 'PROPONE un comando para la terminal; NO lo corre, el dueño decide con un clic', fn: ({ comando, por_que }, c) => {
       texto(comando, 'comando');
       c.propuestas.push({ comando: comando.slice(0, 2000), por_que: String(por_que || '').slice(0, 500) });
-      return { propuesto: true, nota: 'Art lo verá como botón "Correr en terminal".' };
+      return { propuesto: true, nota: 'El dueño lo verá como botón "Correr en terminal".' };
     } },
   };
   const ahora = new Date(agenda.reloj());
@@ -219,7 +268,7 @@ const ruta = (metodo, patron, fn, escribe = false) => RUTAS.push({ metodo, patro
 
 ruta('GET', /^\/api\/salud$/, () => {
   const c = ia.config();
-  return { ok: true, version: VERSION, paginas: indice.n, recibos: recibos.verificar(), ia: { proveedor: c.proveedor, modelo: c.modelo, nube: ia.esNube(c), ollama: OLLAMA_URL }, inbeebox: Boolean(INBEEBOX_URL), agenda: { zona: ZONA, eventos: agenda.listar().length, avisos: agenda.avisos().length }, terminal: !candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN }), protegido: Boolean(TOKEN) };
+  return { ok: true, version: VERSION, paginas: indice.n, recibos: recibos.verificar(), ia: { proveedor: c.proveedor, modelo: c.modelo, nube: ia.esNube(c), ollama: OLLAMA_URL }, inbeebox: Boolean(INBEEBOX_URL), agenda: { zona: ZONA, eventos: agenda.listar().length, avisos: agenda.avisos().length }, terminal: !candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN }), protegido: Boolean(TOKEN), dueno: duenoActual(), herramientas: laboratorio.listar().length };
 });
 
 ruta('GET', /^\/api\/paginas$/, () => almacen.listar().map(resumen));
@@ -229,6 +278,20 @@ ruta('GET', /^\/api\/paginas\/([a-z0-9-]+)$/, (req, [slug]) => {
   if (!p) throw Object.assign(new Error('no existe esa página'), { status: 404 });
   return { ...p, retroenlaces: retroenlaces(slug), recibos: recibos.dePagina(slug).slice(0, 20) };
 });
+
+// Una página nueva nace con sus cuatro propiedades: lo que mande quien la crea manda;
+// lo demás: categoría por su nombre, estado "borrador", dueño de esta instalación y fecha de hoy.
+function propiedadesNuevas(b, slug) {
+  const hoy = new Date(); const p2 = n => String(n).padStart(2, '0');
+  const out = {
+    categoria: b.categoria || categoriaPorNombre(b.titulo, slug),
+    estado: b.estado || 'borrador',
+    fecha: b.fecha || `${hoy.getFullYear()}-${p2(hoy.getMonth() + 1)}-${p2(hoy.getDate())}`,
+  };
+  const d = b.dueno || duenoActual();
+  if (d) out.dueno = d;
+  return out;
+}
 
 async function guardarPagina(quienOReq, slug, cuerpoReq, accion) {
   if (cuerpoReq.titulo !== undefined && typeof cuerpoReq.titulo !== 'string') throw Object.assign(new Error('titulo debe ser texto'), { status: 400 });
@@ -252,7 +315,7 @@ ruta('POST', /^\/api\/paginas$/, async req => {
   const b = await leerCuerpo(req);
   let slug = b.slug && esSlugValido(b.slug) ? b.slug : slugify(b.titulo);
   if (almacen.existe(slug)) slug = `${slug.slice(0, 70)}-${Date.now().toString(36).slice(-5)}`;
-  return guardarPagina(req, slug, b, 'crear');
+  return guardarPagina(req, slug, { ...propiedadesNuevas(b, slug), ...b }, 'crear');
 }, true);
 
 ruta('PUT', /^\/api\/paginas\/([a-z0-9-]+)$/, async (req, [slug]) => guardarPagina(req, slug, await leerCuerpo(req), 'editar'), true);
@@ -273,6 +336,25 @@ ruta('GET', /^\/api\/vista$/, (req, m, url) => {
   const categorias = [...new Set(almacen.listar().map(p => p.categoria).filter(Boolean))].sort();
   return { columnas, filas, categorias };
 });
+
+// Propiedades fijas: cuántas faltan y botón "Completar" (pone el dueño si lo mandas).
+ruta('GET', /^\/api\/propiedades$/, () => {
+  const paginas = almacen.listar();
+  const faltan = Object.fromEntries(FIJAS.map(f => [f, paginas.filter(p => !String(p[f] ?? '').trim()).map(p => p.slug)]));
+  return { fijas: FIJAS, dueno: duenoActual(), dueno_de: process.env.BEEDOCS_DUENO ? 'BEEDOCS_DUENO' : (leerConfig().dueno ? 'datos/config.json' : null), paginas: paginas.length, faltan };
+});
+
+ruta('POST', /^\/api\/propiedades\/completar$/, async req => {
+  const b = await leerCuerpo(req, 10000);
+  if (b.dueno !== undefined) {
+    const d = String(b.dueno || '').trim().slice(0, 60);
+    if (!d) throw Object.assign(new Error('el dueño no puede ir vacío'), { status: 400 });
+    if (/[\n\r]/.test(d)) throw Object.assign(new Error('dueño inválido'), { status: 400 });
+    guardarConfig({ ...leerConfig(), dueno: d });
+    recibos.emitir({ accion: 'config', slug: null, quien: String(req.headers['x-beedocs-quien'] || 'anonimo'), contenido: null, detalle: { dueno: d } });
+  }
+  return completarPropiedades({ quien: String(req.headers['x-beedocs-quien'] || 'anonimo') });
+}, true);
 
 ruta('GET', /^\/api\/grafo$/, () => {
   const paginas = almacen.listar();
@@ -333,31 +415,51 @@ const terminal = new Terminal({
   timeoutMs: TERMINAL_TIMEOUT_S * 1000,
   alTerminar: f => recibos.emitir({ accion: 'terminal', slug: null, quien: f.quien, contenido: f.comando, detalle: { comando: f.comando.slice(0, 2000), cwd: f.cwd, codigo: f.codigo, senal: f.senal, duracion_ms: f.duracion_ms, truncada: f.truncada } }),
 });
-function revisarTerminal() {
-  const motivo = candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN });
+function revisarTerminal(req) {
+  const motivo = candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN, remoto: req?.socket?.remoteAddress });
   if (motivo) throw Object.assign(new Error(motivo), { status: 403 });
 }
 
-ruta('GET', /^\/api\/terminal$/, () => {
-  const motivo = candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN });
+ruta('GET', /^\/api\/terminal$/, req => {
+  const motivo = candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN, remoto: req.socket.remoteAddress });
   return { activa: !motivo, motivo, timeout_s: TERMINAL_TIMEOUT_S, cwd: process.cwd(), plataforma: process.platform };
 });
 
 ruta('POST', /^\/api\/terminal$/, async req => {
-  revisarTerminal();
+  revisarTerminal(req);
   const b = await leerCuerpo(req, 20000);
   return terminal.lanzar({ comando: b.comando, cwd: b.cwd || undefined, quien: String(req.headers['x-beedocs-quien'] || 'anonimo') });
 }, true);
 
 ruta('POST', /^\/api\/terminal\/([a-f0-9]{16})\/matar$/, (req, [id]) => {
-  revisarTerminal();
+  revisarTerminal(req);
   if (!terminal.matar(id)) throw Object.assign(new Error('no existe ese proceso'), { status: 404 });
   return { ok: true, id };
 }, true);
 
+// ---------- Laboratorio: herramientas registradas que se prueban y corren aquí mismo.
+ruta('GET', /^\/api\/herramientas$/, req => ({
+  herramientas: laboratorio.listar(),
+  terminal: candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN, remoto: req.socket.remoteAddress }) || null,
+  carpeta_local: laboratorio.dirLocal,
+}));
+
+ruta('POST', /^\/api\/herramientas$/, async req => {
+  revisarTerminal(req); // registrar = dejar un comando listo para correr: mismo candado que la terminal
+  const h = laboratorio.registrar(await leerCuerpo(req, 20000));
+  recibos.emitir({ accion: 'herramienta', slug: null, quien: String(req.headers['x-beedocs-quien'] || 'anonimo'), contenido: JSON.stringify(h), detalle: { id: h.id, nueva: h.nueva, comando: h.comando.slice(0, 500) } });
+  return h;
+}, true);
+
+ruta('POST', /^\/api\/herramientas\/([a-z0-9-]+)\/(correr|probar)$/, async (req, [id, accion]) => {
+  revisarTerminal(req);
+  const r = laboratorio.resolver(id, accion);
+  return { ...terminal.lanzar({ comando: r.comando, cwd: r.cwd, quien: `laboratorio:${id}:${accion}` }), herramienta: id, accion };
+}, true);
+
 // SSE de un proceso: stdout, stderr y fin (código de salida).
 function streamTerminal(req, res, id) {
-  revisarTerminal();
+  revisarTerminal(req);
   const p = terminal.obtener(id);
   if (!p) return enviar(res, 404, { error: 'no existe ese proceso' });
   res.writeHead(200, { 'Content-Type': 'text/event-stream; charset=utf-8', 'Cache-Control': 'no-store', Connection: 'keep-alive', 'X-Content-Type-Options': 'nosniff' });
@@ -490,7 +592,20 @@ function abrirNavegador(url) {
   try { spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* sin navegador: no pasa nada */ }
 }
 
+// Fuera de la misma máquina nadie entra sin token: si BEEDOCS_HOST (o un EXTRA) no es local y
+// no hay BEEDOCS_TOKEN, BeeDocs no arranca. BEEDOCS_SIN_TOKEN=1 lo salta (bajo tu propio riesgo).
+function hostsSinToken() {
+  const todos = [HOST, ...String(process.env.BEEDOCS_HOST_EXTRA || '').split(',').map(x => x.trim()).filter(Boolean)];
+  return TOKEN || process.env.BEEDOCS_SIN_TOKEN === '1' ? [] : todos.filter(h => !esLocal(h));
+}
+
 if (require.main === module) {
+  const abiertos = hostsSinToken();
+  if (abiertos.length) {
+    console.error(`✋ BeeDocs no arranca: escucharía en ${abiertos.join(', ')} (otras máquinas pueden entrar) y no hay BEEDOCS_TOKEN.`);
+    console.error('   Pon BEEDOCS_TOKEN=<algo largo y secreto> o deja BEEDOCS_HOST=127.0.0.1.');
+    process.exit(1);
+  }
   servidor.listen(PUERTO, HOST, () => {
     console.log(`🐝 BeeDocs ${VERSION} en http://${HOST}:${PUERTO}`);
     console.log(`   datos: ${DATOS}`);
@@ -509,4 +624,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { servidor, almacen, recibos, ia, terminal, agenda };
+module.exports = { servidor, almacen, recibos, ia, terminal, agenda, laboratorio, completarPropiedades, hostsSinToken };

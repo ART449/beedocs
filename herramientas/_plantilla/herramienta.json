@@ -1,0 +1,11 @@
+{
+  "nombre": "Nombre que se ve en el laboratorio",
+  "descripcion": "Qué hace, en una línea.",
+  "icono": "🛠",
+  "comando": "python3 mi_script.py",
+  "comando_windows": "python mi_script.py",
+  "probar": "python3 mi_script.py --probar",
+  "cwd": "herramienta",
+  "pagina": "slug-de-su-manual-en-beedocs",
+  "etiquetas": ["ejemplo"]
+}

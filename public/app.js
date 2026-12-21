@@ -71,9 +71,11 @@
 
   const PROPS_FIJAS = ['categoria', 'estado', 'dueno', 'fecha'];
   const OCULTAS = new Set(['slug', 'titulo', 'icono', 'cuerpo', 'creado', 'actualizado', 'retroenlaces', 'recibos']);
+  const ETIQUETA_PROP = { categoria: 'Categoría', estado: 'Estado', dueno: 'Dueño', fecha: 'Fecha' };
+  const AYUDA_PROP = { dueno: 'sin dueño · ▦ Vista tabla → Completar', fecha: 'AAAA-MM-DD', categoria: 'vacío', estado: 'vacío' };
   function pintarPropiedades() {
     const claves = [...new Set([...PROPS_FIJAS, ...Object.keys(pagina).filter(k => !OCULTAS.has(k))])];
-    $('#propiedades').innerHTML = claves.map(k => `<label for="prop-${k}">${esc(k)}</label><input id="prop-${k}" data-prop="${esc(k)}" value="${esc(pagina[k] ?? '')}" placeholder="vacío">`).join('')
+    $('#propiedades').innerHTML = claves.map(k => `<label for="prop-${k}">${esc(ETIQUETA_PROP[k] || k)}</label><input id="prop-${k}" data-prop="${esc(k)}" value="${esc(pagina[k] ?? '')}" placeholder="${esc(AYUDA_PROP[k] || 'vacío')}"${String(pagina[k] ?? '').trim() ? '' : ' class="vacia"'}>`).join('')
       + '<button class="agregar-prop" id="agregar-prop">＋ Agregar propiedad</button>';
   }
 
@@ -340,7 +342,7 @@
 
   // ---------- Vistas
   function mostrar(v) {
-    ['pagina', 'tabla', 'grafo', 'recibos', 'ia', 'terminal', 'agenda'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
+    ['pagina', 'tabla', 'grafo', 'recibos', 'ia', 'terminal', 'agenda', 'laboratorio'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
   }
   document.querySelector('.vistas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/' + b.dataset.vista; });
 
@@ -349,6 +351,7 @@
     if (pagina) await guardar();
     pagina = null; mostrar('tabla');
     vistaDatos = await api('GET', '/api/vista');
+    pintarFaltantes(await api('GET', '/api/propiedades').catch(() => null));
     $('#filtro-cat').innerHTML = '<option value="">Todas</option>' + vistaDatos.categorias.map(c => `<option>${esc(c)}</option>`).join('');
     pintarTabla();
   }
@@ -361,6 +364,29 @@
     $('#tabla-db').innerHTML = `<thead><tr>${cols.map(c => `<th data-col="${esc(c)}">${esc(c)}${c === ordenCol ? (ordenAsc ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>`
       + `<tbody>${filas.map(f => `<tr data-slug="${esc(f.slug)}">${cols.map(c => `<td>${esc(c === 'actualizado' || c === 'creado' ? String(f[c] || '').slice(0, 16).replace('T', ' ') : f[c])}</td>`).join('')}</tr>`).join('')}</tbody>`;
   }
+  // Propiedades fijas que faltan + botón Completar (pide el dueño una vez y lo guarda).
+  let propsInfo = null;
+  function pintarFaltantes(info) {
+    propsInfo = info;
+    if (!info) { $('#props-faltan').textContent = ''; return; }
+    const n = Object.values(info.faltan).reduce((a, l) => a + l.length, 0);
+    $('#props-faltan').innerHTML = n
+      ? `Faltan ${n} propiedades: ${Object.entries(info.faltan).filter(([, l]) => l.length).map(([k, l]) => `${esc(ETIQUETA_PROP[k] || k)} en ${l.length}`).join(' · ')}.`
+      : `✓ Las ${info.paginas} páginas tienen categoría, estado, dueño y fecha.${info.dueno ? ` Dueño: <b>${esc(info.dueno)}</b>.` : ''}`;
+  }
+  $('#completar-props').addEventListener('click', async () => {
+    let dueno;
+    if (!propsInfo?.dueno || propsInfo.faltan?.dueno?.length) {
+      dueno = prompt('¿Quién es el dueño de las páginas que no tienen dueño? (se guarda en datos/config.json)', propsInfo?.dueno || '');
+      if (dueno === null) return;
+      dueno = dueno.trim(); if (!dueno) return;
+    }
+    try {
+      const r = await api('POST', '/api/propiedades/completar', dueno && dueno !== propsInfo?.dueno ? { dueno } : {});
+      $('#props-faltan').textContent = `Listo: ${r.completadas.length} páginas completadas, ${r.reparadas.length} reparadas${r.respaldo ? ' · respaldo en ' + r.respaldo : ''}.`;
+      await vistaTabla();
+    } catch (e) { $('#props-faltan').innerHTML = `<span class="error">${esc(e.message)}</span>`; }
+  });
   $('#filtro-cat').addEventListener('change', pintarTabla);
   $('#filtro-texto').addEventListener('input', pintarTabla);
   $('#tabla-db').addEventListener('click', e => {
@@ -527,15 +553,16 @@
     $('#form-term button').disabled = !t.activa; $('#term-comando').disabled = !t.activa;
     if (t.activa) $('#term-comando').focus();
   }
-  async function correrComando(comando) {
-    if (!termActiva) { escribirTerm('La terminal está apagada (BEEDOCS_TERMINAL=1 la prende).\n', 'err'); return; }
+  async function correrComando(comando, lanzar = () => api('POST', '/api/terminal', { comando, cwd: $('#term-cwd').value.trim() || undefined })) {
+    if (!termActiva) { escribirTerm('La terminal está apagada: abre arrancar-terminal.bat (o ./arrancar-terminal.sh), o arranca con BEEDOCS_TERMINAL=1.\n', 'err'); return; }
     if (procActual) { escribirTerm('Ya hay un comando corriendo; mátalo o espera.\n', 'err'); return; }
-    if (histTerm[histTerm.length - 1] !== comando) histTerm.push(comando);
+    const propio = arguments.length < 2; // las herramientas del laboratorio no entran al historial
+    if (propio && histTerm[histTerm.length - 1] !== comando) histTerm.push(comando);
     histTerm.splice(0, Math.max(0, histTerm.length - 200)); histPos = histTerm.length;
     try { sessionStorage.setItem('beedocs.term', JSON.stringify(histTerm)); } catch { /* nada */ }
     escribirTerm(`$ ${comando}\n`, 'cmd');
     let p;
-    try { p = await api('POST', '/api/terminal', { comando, cwd: $('#term-cwd').value.trim() || undefined }); }
+    try { p = await lanzar(); }
     catch (e) { escribirTerm(e.message + '\n', 'err'); bee('failed'); return; }
     procActual = p.id; $('#term-matar').disabled = false; bee('running');
     try {
@@ -740,6 +767,40 @@
   $('#ag-avisos').addEventListener('click', async e => { if (e.target.id === 'ag-vistos') { await api('POST', '/api/agenda/avisos/vistos'); revisarAvisos(); } });
   setInterval(revisarAvisos, 30000);
 
+  // ---------- Laboratorio: herramientas registradas que se prueban y corren aquí mismo
+  let labDatos = null;
+  async function vistaLaboratorio() {
+    if (pagina) await guardar();
+    pagina = null; mostrar('laboratorio');
+    labDatos = await api('GET', '/api/herramientas');
+    $('#lab-estado').className = 'aviso ' + (labDatos.terminal ? 'apagada' : 'local');
+    $('#lab-estado').textContent = labDatos.terminal ? `Para correr herramientas hace falta la terminal. ${labDatos.terminal}` : `Terminal prendida: cada corrida sale en ⌨ Terminal y deja recibo. Tus herramientas viven en ${labDatos.carpeta_local}.`;
+    $('#lab-lista').innerHTML = labDatos.herramientas.length ? labDatos.herramientas.map(h => `<li class="lab-tarjeta${h.lista ? '' : ' con-error'}">
+      <div class="lab-cabeza"><span class="lab-icono">${esc(h.icono)}</span><b>${esc(h.nombre)}</b> <small class="lab-origen">${h.origen === 'local' ? 'tuya' : 'de BeeDocs'} · ${esc(h.id)}</small></div>
+      <p>${esc(h.descripcion)}</p>
+      <code>${esc(h.comando)}</code>
+      ${h.lista ? '' : `<p class="error">${esc(h.errores.join(' · '))}</p>`}
+      <div class="lab-botones">${h.lista ? `<button data-lab="correr" data-id="${esc(h.id)}"${labDatos.terminal ? ' disabled' : ''}>▶ Correr</button>${h.probar ? `<button class="secundario" data-lab="probar" data-id="${esc(h.id)}"${labDatos.terminal ? ' disabled' : ''}>✓ Probar</button>` : ''}` : ''}${h.pagina ? `<a href="#/p/${esc(h.pagina)}">Manual</a>` : ''}</div>
+    </li>`).join('') : '<li class="nota">Todavía no hay herramientas. Registra una abajo o pon una carpeta con herramienta.json.</li>';
+  }
+  $('#lab-lista').addEventListener('click', async e => {
+    const b = e.target.closest('button[data-lab]'); if (!b) return;
+    const h = labDatos.herramientas.find(x => x.id === b.dataset.id);
+    location.hash = '#/terminal';
+    await vistaTerminal();
+    await correrComando(`[${b.dataset.lab}] ${h.nombre}: ${b.dataset.lab === 'probar' ? h.probar : h.comando}`, () => api('POST', `/api/herramientas/${h.id}/${b.dataset.lab}`));
+  });
+  $('#lab-form').addEventListener('submit', async e => {
+    e.preventDefault();
+    const f = Object.fromEntries(new FormData(e.target).entries());
+    try {
+      const h = await api('POST', '/api/herramientas', { ...f, etiquetas: String(f.etiquetas || '').split(',').map(x => x.trim()).filter(Boolean) });
+      $('#lab-form-estado').textContent = `${h.nueva ? 'Registrada' : 'Actualizada'}: ${h.id} (${h.archivo})`;
+      e.target.reset();
+      await vistaLaboratorio();
+    } catch (err) { $('#lab-form-estado').innerHTML = `<span class="error">${esc(err.message)}</span>`; }
+  });
+
   // ---------- Rutas
   async function rutear() {
     const h = location.hash;
@@ -751,6 +812,7 @@
       if (h === '#/ia') return await vistaIA();
       if (h === '#/terminal') return await vistaTerminal();
       if (h === '#/agenda') return await vistaAgenda();
+      if (h === '#/laboratorio') return await vistaLaboratorio();
       const lista = await cargarLista();
       if (lista[0]) location.hash = '#/p/' + (lista.find(p => p.slug === 'inicio') || lista[0]).slug;
     } catch (e) {
@@ -763,6 +825,7 @@
   (async () => {
     await cargarLista();
     const s = await api('GET', '/api/salud').catch(() => null);
+    if (s?.dueno) window.BeeCompanion?.nombre?.(s.dueno);
     if (s) $('#estado-servidor').textContent = `v${s.version} · ${s.paginas} páginas · ${s.recibos.ok ? 'recibos ✓' : 'recibos ⚠️'}${s.protegido ? ' · 🔒' : ''} · IA ${s.ia.nube ? '☁' : '🏠'} ${s.ia.proveedor}${s.terminal ? ' · ⌨' : ''}`;
     rutear();
     revisarAvisos();

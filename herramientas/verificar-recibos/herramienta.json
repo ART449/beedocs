@@ -1,0 +1,10 @@
+{
+  "nombre": "Verificar recibos",
+  "descripcion": "Revisa que la cadena de recibos (datos/recibos.jsonl) esté íntegra y cuenta los recibos por acción.",
+  "icono": "🧾",
+  "comando": "node verificar.js \"{datos}\"",
+  "probar": "node verificar.js --probar",
+  "cwd": "herramienta",
+  "pagina": "laboratorio",
+  "etiquetas": ["beedocs", "recibos"]
+}

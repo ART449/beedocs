@@ -25,6 +25,6 @@ Detalle completo en MANUAL.md. Vuelve a [[inicio]].
 
 - [ ] Crear una página nueva
 - [ ] Usar el menú `/`
-- [ ] Enlazar con [[reglas-de-las-sillas]]
+- [ ] Enlazar con [[guia-para-agentes]]
 - [ ] Revisar la pantalla de Recibos
 - [x] Abrir BeeDocs
