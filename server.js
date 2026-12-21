@@ -17,6 +17,7 @@ const { Terminal, candado: candadoTerminal, esLocal } = require('./lib/terminal'
 const { Agenda, ocurrencias, parsearCuando, aCuando } = require('./lib/agenda');
 const { completar: completarFijas, FIJAS, categoriaPorNombre } = require('./lib/propiedades');
 const { Laboratorio } = require('./lib/laboratorio');
+const { tomarCandado } = require('./lib/candado');
 
 const VERSION = '0.3.0';
 const RAIZ = __dirname;
@@ -38,6 +39,20 @@ const TERMINAL_ACTIVA = process.env.BEEDOCS_TERMINAL === '1';
 const TERMINAL_TIMEOUT_S = Number(process.env.BEEDOCS_TERMINAL_TIMEOUT) > 0 ? Number(process.env.BEEDOCS_TERMINAL_TIMEOUT) : 600;
 
 fs.mkdirSync(path.join(DATOS, 'paginas'), { recursive: true });
+// Una sola instancia por carpeta de datos. Va antes de cualquier escritura (el arranque ya escribe recibos).
+try {
+  tomarCandado(DATOS, {
+    alPerder: d => {
+      console.error(`✋ Otro BeeDocs (PID ${d.pid || '?'}) tomó ${DATOS}. Me cierro para no dañar los recibos.`);
+      process.exit(1);
+    },
+  });
+} catch (e) {
+  if (e.code !== 'BEEDOCS_OCUPADO' || require.main !== module) throw e;
+  console.error(`✋ BeeDocs no arranca: ${e.message}.`);
+  console.error('   Usa el que ya está abierto o ciérralo primero. Para otra instancia aparte, pon BEEDOCS_DATOS=<otra carpeta>.');
+  process.exit(1);
+}
 const almacen = new Almacen(path.join(DATOS, 'paginas'));
 const recibos = new Recibos(path.join(DATOS, 'recibos.jsonl'));
 const ia = new IA({ datos: DATOS, ollamaUrl: OLLAMA_URL, modeloOllama: MODELO });

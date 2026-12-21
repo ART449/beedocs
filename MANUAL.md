@@ -84,6 +84,8 @@ Cuadro de arriba, o Ctrl+K.
 
 **🧾 Recibos**: cada cambio (crear, editar, borrar) deja un recibo con fecha, quién, hash del contenido y hash del recibo anterior. La pantalla indica si la cadena está íntegra. Antes de decir que algo no se hizo, checa el recibo.
 
+**Una sola instancia por carpeta de datos.** Si ya hay un BeeDocs usando `datos/`, el segundo no arranca y te dice el PID del primero: dos escribiendo a la vez rompen la cadena. El candado es `datos/instancia.<n>.lock`; si BeeDocs se cerró a la fuerza, el siguiente arranque lo reemplaza solo. Para tener otra instancia aparte usa `BEEDOCS_DATOS=<otra carpeta>`.
+
 ## 12. IA local
 
 **🐝 Preguntar a la IA**. Necesita Ollama corriendo (`OLLAMA_URL`, modelo `BEEDOCS_MODELO`). Contesta con tus páginas. Si Ollama no está, no contesta.
