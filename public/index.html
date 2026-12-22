@@ -149,6 +149,14 @@
     <div class="fila acciones"><button id="ag-guardar" value="guardar">Guardar</button><button type="button" id="ag-probar" class="secundario" hidden>Probar ahorita</button><button type="button" id="ag-borrar" class="secundario peligro" hidden>Borrar</button><button type="button" id="ag-cerrar" class="secundario">Cerrar</button></div>
   </form>
 </dialog>
+<dialog id="token-dialogo" class="ag-dialogo">
+  <form id="token-form" method="dialog">
+    <h3>Token de BeeDocs</h3>
+    <div class="nota">Este BeeDocs pide token para escribir y para la IA. Pégalo aquí; se guarda en este dispositivo.</div>
+    <label>Token <input id="token-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+    <div class="fila acciones"><button id="token-guardar" value="guardar">Guardar</button><button type="button" id="token-cancelar" class="secundario">Cancelar</button></div>
+  </form>
+</dialog>
 <script src="/bloques.js"></script>
 <script src="/widgets.js"></script>
 <script src="/app.js"></script>

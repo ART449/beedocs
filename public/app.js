@@ -16,11 +16,34 @@
     });
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) {
-      const t = prompt('Este BeeDocs pide token para escribir. Pégalo aquí:');
+      const t = await pedirToken();
       if (t) { token = t; try { localStorage.setItem(TOKEN_KEY, t); } catch { /* ok */ } return api(metodo, ruta, cuerpo); }
     }
     if (!r.ok) throw new Error(j.error || r.statusText);
     return j;
+  }
+
+
+  // Pide el token con un diálogo propio: prompt() no aparece dentro del WebView de Android.
+  let tokenPendiente = null;
+  function pedirToken() {
+    if (tokenPendiente) return tokenPendiente;
+    const dlg = document.getElementById('token-dialogo');
+    if (!dlg || typeof dlg.showModal !== 'function') {
+      try { return Promise.resolve((prompt('Este BeeDocs pide token para escribir. Pégalo aquí:') || '').trim()); } catch { return Promise.resolve(''); }
+    }
+    const input = document.getElementById('token-input');
+    input.value = '';
+    tokenPendiente = new Promise(resolve => {
+      const fin = v => { dlg.removeEventListener('close', alCerrar); tokenPendiente = null; resolve(v); };
+      const alCerrar = () => fin(dlg.returnValue === 'guardar' ? input.value.trim() : '');
+      dlg.addEventListener('close', alCerrar);
+      document.getElementById('token-cancelar').onclick = () => dlg.close('');
+      dlg.returnValue = '';
+      dlg.showModal();
+      setTimeout(() => input.focus(), 50);
+    });
+    return tokenPendiente;
   }
 
   // ---------- Inline: **negrita**, *itálica*, `código`, [[enlace]], [texto](https://…)
