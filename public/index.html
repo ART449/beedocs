@@ -2,12 +2,13 @@
 <html lang="es">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>BeeDocs by iArtLabs</title>
 <link rel="stylesheet" href="/estilo.css">
 <link rel="stylesheet" href="/companion.css">
 <link rel="stylesheet" href="/grafo-canvas.css">
 <link rel="stylesheet" href="/terminal-vista.css">
+<link rel="stylesheet" href="/movil.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🐝%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -26,6 +27,8 @@
   </nav>
   <div class="titulo-lista"><span>Páginas</span><button id="nueva" title="Nueva página">＋</button></div>
   <ul id="lista"></ul>
+  <button type="button" id="poner-token" class="secundario" hidden>🔑 Poner token</button>
+  <a id="app-servidor" href="beedocs://servidor" class="secundario" hidden>⚙ Cambiar servidor</a>
   <footer id="estado-servidor"></footer>
 </aside>
 
@@ -33,7 +36,7 @@
   <section id="vista-pagina" hidden>
     <div class="portada">
       <input id="icono" class="icono" maxlength="4" aria-label="Icono">
-      <input id="titulo" class="titulo" placeholder="Sin título" aria-label="Título">
+      <textarea id="titulo" class="titulo" rows="1" placeholder="Sin título" aria-label="Título"></textarea>
     </div>
     <div id="propiedades" class="propiedades"></div>
     <div id="bloques" class="bloques"></div>
@@ -47,7 +50,8 @@
     <h1>▦ Vista tabla</h1>
     <p class="nota"><span id="props-faltan"></span> <button type="button" id="completar-props" class="secundario">Completar propiedades</button></p>
     <div class="filtros"><label>Categoría <select id="filtro-cat"><option value="">Todas</option></select></label>
-      <input id="filtro-texto" placeholder="Filtrar filas…"></div>
+      <input id="filtro-texto" placeholder="Filtrar filas…">
+      <label class="solo-movil">Ordenar por <select id="orden-tabla"></select></label></div>
     <div class="tabla-envoltura"><table id="tabla-db"></table></div>
   </section>
 
@@ -83,6 +87,7 @@
 
   <section id="vista-ia" hidden>
     <h1>🐝 IA de BeeDocs</h1>
+    <details id="ia-ajustes" open><summary>Proveedor y modelo: <b id="ia-resumen"></b></summary>
     <form id="ia-config" class="ia-config" autocomplete="off">
       <label>Proveedor <select id="ia-proveedor">
         <option value="ollama">Ollama (local)</option><option value="gemini">Gemini</option>
@@ -93,7 +98,7 @@
       <button type="button" id="ia-refrescar" title="Pedir la lista viva de modelos">↻</button>
       <button id="ia-guardar">Guardar</button>
       <span id="ia-config-estado" class="nota"></span>
-    </form>
+    </form></details>
     <p id="ia-aviso" class="aviso"></p>
     <div class="ia-modo" role="radiogroup" aria-label="Modo">
       <label><input type="radio" name="ia-modo" value="preguntar" checked> Solo preguntar</label>
@@ -116,8 +121,9 @@
       <span id="ag-zona" class="nota"></span>
     </div>
     <div id="ag-avisos" class="ag-avisos" hidden></div>
-    <p class="nota">Clic en un día para programar. Arrastra páginas (propiedad <code>fecha</code>) o eventos a otro día para moverlos. <span id="ag-bus"></span></p>
+    <p class="nota"><span class="solo-compu">Clic en un día para programar. Arrastra páginas (propiedad <code>fecha</code>) o eventos a otro día para moverlos.</span><span class="solo-movil">Toca un día para ver qué hay o programar.</span> <span id="ag-bus"></span></p>
     <div id="ag-mesgrid" class="ag-mes" role="grid"></div>
+    <div id="ag-diasel" class="ag-diasel" aria-live="polite"></div>
     <h2>Esta semana</h2>
     <ul id="ag-semana" class="ag-semana"></ul>
   </section>
@@ -159,6 +165,7 @@
           <span class="term-seccion">Comando</span>
           <span class="term-prompt"><span aria-hidden="true">$</span><input id="term-comando" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Escribe un comando…" aria-describedby="term-atajos" disabled></span>
         </label>
+        <button type="button" id="term-anterior" class="solo-movil" aria-label="Traer el comando anterior">↑</button>
         <button id="term-ejecutar" type="submit" disabled>Correr</button>
         <p class="term-atajos" id="term-atajos">Intro para correr · ↑ y ↓ para recorrer el historial</p>
       </form>
@@ -207,6 +214,7 @@
 <dialog id="token-dialogo" class="ag-dialogo">
   <form id="token-form" method="dialog">
     <h3>Token de BeeDocs</h3>
+    <div id="token-malo" class="error" hidden>Ese token no es. Revísalo y pégalo otra vez.</div>
     <div class="nota">Este BeeDocs pide token para escribir y para la IA. Pégalo aquí; se guarda en este dispositivo.</div>
     <label>Token <input id="token-input" type="password" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
     <div class="fila acciones"><button id="token-guardar" value="guardar">Guardar</button><button type="button" id="token-cancelar" class="secundario">Cancelar</button></div>
@@ -216,6 +224,8 @@
 <script src="/widgets.js"></script>
 <script src="/grafo-canvas.js"></script>
 <script src="/terminal-vista.js"></script>
+<script src="/dialogos.js"></script>
+<script src="/movil.js"></script>
 <script src="/app.js"></script>
 <script src="/companion.js"></script>
 </body>

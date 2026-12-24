@@ -40,7 +40,7 @@ Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibo
 - `lib/agente.js` — ciclo del agente (protocolo JSON en texto, máx. 6 pasos).
 - `lib/terminal.js` — ejecutor de comandos con SSE y candados.
 - `lib/agenda.js` — agenda: eventos programados, repetición y motor con reloj inyectable (`datos/agenda.json`).
-- `public/` — interfaz: editor de bloques (`app.js`), Markdown↔bloques (`bloques.js`), bloques Colmena (`widgets.js`), mascota CyberBee × OctoHype (`companion.js`, `mascotas/`).
+- `public/` — interfaz: editor de bloques (`app.js`), Markdown↔bloques (`bloques.js`), bloques Colmena (`widgets.js`), mascota CyberBee × OctoHype (`companion.js`, `mascotas/`), cuadros propios (`dialogos.js`) y pantalla chica (`movil.js`, `movil.css`). No uses `prompt()`, `confirm()` ni `alert()`: no salen en la app de Android; usa `BeeUI`.
 - `paginas/` — páginas de ejemplo que se siembran la primera vez. Genéricas: nada personal de nadie.
 - `paginas-colmena/` — páginas de La Colmena; solo se siembran con `BEEDOCS_PAQUETE=colmena`.
 - `herramientas/` — herramientas de ejemplo del laboratorio (genéricas). Las de cada quien van en `datos/herramientas/`.

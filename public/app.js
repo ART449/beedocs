@@ -16,22 +16,20 @@
     });
     const j = await r.json().catch(() => ({}));
     if (r.status === 401) {
-      const t = await pedirToken();
+      const t = await pedirToken(Boolean(token));
       if (t) { token = t; try { localStorage.setItem(TOKEN_KEY, t); } catch { /* ok */ } return api(metodo, ruta, cuerpo); }
     }
-    if (!r.ok) throw new Error(j.error || r.statusText);
+    if (!r.ok) throw Object.assign(new Error(j.error || r.statusText), { status: r.status });
     return j;
   }
 
 
   // Pide el token con un diálogo propio: prompt() no aparece dentro del WebView de Android.
   let tokenPendiente = null;
-  function pedirToken() {
+  function pedirToken(malo = false) {
     if (tokenPendiente) return tokenPendiente;
     const dlg = document.getElementById('token-dialogo');
-    if (!dlg || typeof dlg.showModal !== 'function') {
-      try { return Promise.resolve((prompt('Este BeeDocs pide token para escribir. Pégalo aquí:') || '').trim()); } catch { return Promise.resolve(''); }
-    }
+    document.getElementById('token-malo').hidden = !malo;
     const input = document.getElementById('token-input');
     input.value = '';
     tokenPendiente = new Promise(resolve => {
@@ -45,6 +43,13 @@
     });
     return tokenPendiente;
   }
+
+  $('#poner-token').addEventListener('click', async () => {
+    const t = await pedirToken(); if (!t) return;
+    token = t; try { localStorage.setItem(TOKEN_KEY, t); } catch { /* ok */ }
+    $('#poner-token').textContent = '🔑 Cambiar token';
+    BeeUI.avisar('Token guardado en este dispositivo');
+  });
 
   // ---------- Inline: **negrita**, *itálica*, `código`, [[enlace]], [texto](https://…)
   function inline(texto) {
@@ -61,8 +66,8 @@
   let pagina = null;     // página abierta
   let bloques = [];      // modelo de bloques
   let timer = null;
-  let cambiosPendientes = false;
-  let envioPagina = null;
+  let sucio = false;     // hay cambios sin guardar
+  let guardando = null;  // guardado en curso
 
   const TIPOS_MENU = [
     ['parrafo', 'Texto', 'Párrafo normal'], ['h1', 'Título 1', 'Encabezado grande'], ['h2', 'Título 2', 'Encabezado medio'],
@@ -82,12 +87,12 @@
   // ---------- Página
   async function abrir(slug) {
     pagina = await api('GET', '/api/paginas/' + slug);
-    cambiosPendientes = false;
+    sucio = false;
     bloques = BeeBloques.aBloques(pagina.cuerpo);
     if (!bloques.length) bloques.push({ tipo: 'parrafo', texto: '' });
     mostrar('pagina');
     $('#icono').value = pagina.icono || '📄';
-    $('#titulo').value = pagina.titulo || '';
+    $('#titulo').value = pagina.titulo || ''; ajustarTitulo();
     pintarPropiedades();
     pintarBloques();
     pintarRetro();
@@ -101,7 +106,8 @@
   const AYUDA_PROP = { dueno: 'sin dueño · ▦ Vista tabla → Completar', fecha: 'AAAA-MM-DD', categoria: 'vacío', estado: 'vacío' };
   function pintarPropiedades() {
     const claves = [...new Set([...PROPS_FIJAS, ...Object.keys(pagina).filter(k => !OCULTAS.has(k))])];
-    $('#propiedades').innerHTML = claves.map(k => `<label for="prop-${k}">${esc(ETIQUETA_PROP[k] || k)}</label><input id="prop-${k}" data-prop="${esc(k)}" value="${esc(pagina[k] ?? '')}" placeholder="${esc(AYUDA_PROP[k] || 'vacío')}"${String(pagina[k] ?? '').trim() ? '' : ' class="vacia"'}>`).join('')
+    const resumen = PROPS_FIJAS.map(k => String(pagina[k] ?? '').trim()).filter(Boolean).join(' · ');
+    $('#propiedades').innerHTML = `<button type="button" class="props-resumen" id="props-resumen" aria-expanded="${$('#propiedades').classList.contains('abiertas')}"><b>Propiedades</b><span>${esc(resumen || 'vacías')}</span></button>` + claves.map(k => `<label for="prop-${k}">${esc(ETIQUETA_PROP[k] || k)}</label><input id="prop-${k}" data-prop="${esc(k)}" value="${esc(pagina[k] ?? '')}" placeholder="${esc(AYUDA_PROP[k] || 'vacío')}"${String(pagina[k] ?? '').trim() ? '' : ' class="vacia"'}>`).join('')
       + '<button class="agregar-prop" id="agregar-prop">＋ Agregar propiedad</button>';
   }
 
@@ -162,33 +168,41 @@
 
   // ---------- Guardado con recibo
   function programarGuardado() {
-    cambiosPendientes = true;
+    sucio = true;
+    $('#guardado').className = 'guardado pendiente';
     $('#guardado').textContent = 'Cambios sin guardar…';
     clearTimeout(timer);
     timer = setTimeout(guardar, 1200);
   }
 
-  async function guardar() {
-    if (!pagina) return;
+  // Solo escribe si cambiaste algo: salir de una página que nomás leíste no deja recibo,
+  // no pide token y no pisa lo que otra silla haya editado mientras la tenías abierta.
+  async function guardar(forzar = false) {
     clearTimeout(timer);
-    timer = null;
-    cambiosPendientes = false;
-    const actual = pagina, props = {};
+    if (guardando) await guardando;
+    if (!pagina || (!sucio && !forzar)) return;
+    guardando = guardarYa(pagina);
+    try { await guardando; } finally { guardando = null; }
+  }
+
+  async function guardarYa(p) {
+    const props = {};
     document.querySelectorAll('[data-prop]').forEach(i => { props[i.dataset.prop] = i.value; });
-    const envio = api('PUT', '/api/paginas/' + actual.slug, { ...props, titulo: $('#titulo').value.trim() || 'Sin título', icono: $('#icono').value || '📄', cuerpo: BeeBloques.aMarkdown(bloques) });
-    envioPagina = envio;
+    const cuerpo = { ...props, titulo: $('#titulo').value.trim() || 'Sin título', icono: $('#icono').value || '📄', cuerpo: BeeBloques.aMarkdown(bloques) };
+    sucio = false;
     try {
-      const r = await envio;
-      if (pagina !== actual) return;
-      Object.assign(actual, r);
-      $('#guardado').textContent = `Guardado · recibo #${r.recibo.n} · ${r.recibo.hash.slice(0, 10)}`;
-      cargarLista();
+      const r = await api('PUT', '/api/paginas/' + p.slug, cuerpo);
+      Object.assign(p, r);
+      if (!sucio) {
+        $('#guardado').className = 'guardado listo';
+        $('#guardado').textContent = `Guardado · recibo #${r.recibo.n} · ${r.recibo.hash.slice(0, 10)}`;
+      }
+      cargarLista().catch(() => { /* la lista se refresca a la próxima */ });
     } catch (e) {
-      if (pagina !== actual) return;
-      cambiosPendientes = true;
+      sucio = true;
+      $('#guardado').className = 'guardado';
       $('#guardado').innerHTML = `<span class="error">No se guardó: ${esc(e.message)}</span>`;
-    } finally {
-      if (envioPagina === envio) envioPagina = null;
+      BeeUI.avisar(`No se guardó "${cuerpo.titulo}": ${e.message}`, { error: true });
     }
   }
 
@@ -232,7 +246,11 @@
     }
   });
 
+  // Tocar un enlace dentro de un párrafo lo abre. Sin esto el párrafo toma el foco, se vuelve texto y el clic se pierde.
+  $('#bloques').addEventListener('mousedown', e => { const a = e.target.closest('.contenido a'); if (a && !a.closest('.contenido:focus')) e.preventDefault(); });
   $('#bloques').addEventListener('click', e => {
+    const externo = e.target.closest('.contenido a[target]');
+    if (externo) { e.preventDefault(); window.open(externo.href, '_blank', 'noopener'); return; }
     const interno = e.target.closest('[data-interno]');
     if (interno && !e.target.closest('[contenteditable]:focus')) { e.preventDefault(); location.hash = '#/p/' + interno.dataset.interno; return; }
     const acc = e.target.dataset.accion; if (!acc) return;
@@ -307,21 +325,29 @@
   });
 
   // ---------- Menú "/"
-  let menuIdx = 0, menuBloque = -1;
-  function abrirMenu(el, i) {
-    menuBloque = i; menuIdx = 0;
+  // Modos: 'barra' (escribiste "/": reemplaza el bloque), 'insertar' (uno nuevo abajo), 'cambiar' (otro tipo, mismo texto).
+  let menuIdx = 0, menuBloque = -1, menuModo = 'barra';
+  const DE_TEXTO = Object.keys(AYUDA);
+  function abrirMenu(el, i, modo = 'barra') {
+    menuBloque = i; menuIdx = 0; menuModo = modo;
     const m = $('#menu-barra'); const r = el.getBoundingClientRect();
     m.style.left = r.left + 'px'; m.style.top = Math.min(r.bottom + 4, innerHeight - 330) + 'px';
-    m.innerHTML = TIPOS_MENU.map(([t, n, d], k) => `<button data-tipo="${t}" class="${k ? '' : 'sel'}">${n}<small>${d}</small></button>`).join('');
-    m.hidden = false;
+    m.innerHTML = TIPOS_MENU.filter(([t]) => modo !== 'cambiar' || DE_TEXTO.includes(t)).map(([t, n, d], k) => `<button data-tipo="${t}" class="${k ? '' : 'sel'}">${n}<small>${d}</small></button>`).join('');
+    m.hidden = false; m.scrollTop = 0;
   }
   function cerrarMenu() { $('#menu-barra').hidden = true; }
-  function elegirTipo(tipo) {
-    const b = bloques[menuBloque]; if (!b) return;
+  function llenarBloque(b, tipo) {
     b.tipo = tipo; b.texto = '';
     if (tipo === 'tabla') b.filas = [['Columna 1', 'Columna 2'], ['', '']];
     if (tipo === 'widget') b.texto = BeeWidgets.ejemplo();
-    if (tipo === 'separador') bloques.splice(menuBloque + 1, 0, { tipo: 'parrafo', texto: '' });
+    return b;
+  }
+  function elegirTipo(tipo) {
+    const b = bloques[menuBloque]; if (!b) return;
+    if (menuModo === 'cambiar') b.tipo = tipo;
+    else if (menuModo === 'insertar') bloques.splice(++menuBloque, 0, llenarBloque({}, tipo));
+    else llenarBloque(b, tipo);
+    if (tipo === 'separador') bloques.splice(++menuBloque, 0, { tipo: 'parrafo', texto: '' });
     cerrarMenu(); pintarBloques(menuBloque); programarGuardado();
   }
   function navegarMenu(e) {
@@ -335,29 +361,63 @@
   }
   $('#menu-barra').addEventListener('mousedown', e => { const b = e.target.closest('button'); if (b) { e.preventDefault(); elegirTipo(b.dataset.tipo); } });
 
+  document.addEventListener('pointerdown', e => { if (!$('#menu-barra').hidden && !e.target.closest('#menu-barra, #barra-bloque')) cerrarMenu(); });
+
+  // Lo que usa la barra del bloque en el celular (movil.js).
+  window.BeeEditor = {
+    esTexto: i => DE_TEXTO.includes(bloques[i]?.tipo),
+    menu: (i, modo) => abrirMenu(cont().children[i], i, modo),
+    mover(i, d) {
+      const j = i + d; if (j < 0 || j >= bloques.length) return i;
+      [bloques[i], bloques[j]] = [bloques[j], bloques[i]];
+      pintarBloques(j); programarGuardado();
+      cont().children[j].scrollIntoView({ block: 'nearest' });
+      return j;
+    },
+    borrar(i) {
+      const p = pagina; const [b] = bloques.splice(i, 1);
+      const relleno = !bloques.length; if (relleno) bloques.push({ tipo: 'parrafo', texto: '' });
+      pintarBloques(); programarGuardado();
+      return () => { if (pagina !== p) return; bloques.splice(i, relleno && bloques.length === 1 && !bloques[0].texto ? 1 : 0, b); pintarBloques(); programarGuardado(); };
+    },
+  };
+
   // ---------- Encabezado y propiedades
+  // El título es de varias líneas para que uno largo se lea completo; se guarda en una sola.
+  function ajustarTitulo() { const t = $('#titulo'); t.style.height = 'auto'; t.style.height = t.scrollHeight + 'px'; }
+  $('#titulo').addEventListener('input', e => { if (e.target.value.includes('\n')) e.target.value = e.target.value.replace(/\s*\n\s*/g, ' '); ajustarTitulo(); });
+  $('#titulo').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); cont().querySelector('.contenido')?.focus(); } });
+  addEventListener('resize', ajustarTitulo);
   $('#titulo').addEventListener('input', programarGuardado);
   $('#icono').addEventListener('input', programarGuardado);
   $('#propiedades').addEventListener('input', programarGuardado);
-  $('#propiedades').addEventListener('click', e => {
+  $('#propiedades').addEventListener('click', async e => {
+    const r = e.target.closest('#props-resumen');
+    if (r) { r.setAttribute('aria-expanded', String($('#propiedades').classList.toggle('abiertas'))); return; }
     if (e.target.id !== 'agregar-prop') return;
-    const nombre = (prompt('Nombre de la propiedad (sin espacios, ej. prioridad):') || '').toLowerCase().replace(/[^a-z0-9_]/g, '_').slice(0, 30);
-    if (!nombre || !/^[a-z_]/.test(nombre)) return;
-    pagina[nombre] = ''; pintarPropiedades(); $('#prop-' + nombre)?.focus();
+    const p = pagina;
+    const t = await BeeUI.pedirTexto({ titulo: 'Agregar propiedad', etiqueta: 'Nombre, sin espacios (ej. prioridad)', boton: 'Agregar' });
+    const nombre = (t || '').trim().toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9_]/g, '_').slice(0, 30);
+    if (!nombre || pagina !== p) return;
+    if (!/^[a-z_]/.test(nombre) || OCULTAS.has(nombre)) return BeeUI.avisar(`"${nombre}" no se puede usar como nombre de propiedad`, { error: true });
+    document.querySelectorAll('[data-prop]').forEach(i => { pagina[i.dataset.prop] = i.value; }); // no perder lo que ibas escribiendo
+    pagina[nombre] = pagina[nombre] ?? ''; pintarPropiedades(); $('#prop-' + nombre)?.focus();
   });
   $('#retro').addEventListener('click', e => { const a = e.target.closest('[data-interno]'); if (a) location.hash = '#/p/' + a.dataset.interno; });
   document.addEventListener('keydown', e => {
-    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); guardar(); }
+    if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); guardar(true); }
     if ((e.ctrlKey || e.metaKey) && e.key === 'k') { e.preventDefault(); $('#busqueda').focus(); }
   });
 
   // ---------- Nueva página
   $('#nueva').addEventListener('click', async () => {
-    const titulo = prompt('Título de la página nueva:', 'Página nueva');
+    const titulo = (await BeeUI.pedirTexto({ titulo: 'Página nueva', etiqueta: 'Título', valor: 'Página nueva', boton: 'Crear' }) || '').trim();
     if (!titulo) return;
-    const p = await api('POST', '/api/paginas', { titulo, icono: '📄', categoria: 'general', cuerpo: '' });
-    await cargarLista();
-    location.hash = '#/p/' + p.slug;
+    try {
+      const p = await api('POST', '/api/paginas', { titulo, icono: '📄', categoria: 'general', cuerpo: '' });
+      await cargarLista();
+      location.hash = '#/p/' + p.slug;
+    } catch (e) { BeeUI.avisar('No se creó la página: ' + e.message, { error: true }); }
   });
 
   $('#lista').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/p/' + b.dataset.slug; });
@@ -378,6 +438,7 @@
 
   // ---------- Vistas
   function mostrar(v) {
+    cerrarMenu();
     ['pagina', 'tabla', 'grafo', 'recibos', 'ia', 'terminal', 'agenda', 'laboratorio'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
   }
   document.querySelector('.vistas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/' + b.dataset.vista; });
@@ -397,8 +458,9 @@
     const cols = [...orden.filter(c => vistaDatos.columnas.includes(c)), ...vistaDatos.columnas.filter(c => !orden.includes(c))];
     const filas = vistaDatos.filas.filter(f => (!cat || f.categoria === cat) && (!txt || JSON.stringify(f).toLowerCase().includes(txt)))
       .sort((a, b) => String(a[ordenCol] ?? '').localeCompare(String(b[ordenCol] ?? ''), 'es', { numeric: true }) * (ordenAsc ? 1 : -1));
+    $('#orden-tabla').innerHTML = cols.filter(c => c !== 'icono').flatMap(c => [[c, true, '▲'], [c, false, '▼']]).map(([c, a, f]) => `<option value="${esc(c)}|${a ? 1 : 0}"${c === ordenCol && a === ordenAsc ? ' selected' : ''}>${esc(ETIQUETA_PROP[c] || (c === 'titulo' ? 'Título' : c))} ${f}</option>`).join('');
     $('#tabla-db').innerHTML = `<thead><tr>${cols.map(c => `<th data-col="${esc(c)}">${esc(c)}${c === ordenCol ? (ordenAsc ? ' ▲' : ' ▼') : ''}</th>`).join('')}</tr></thead>`
-      + `<tbody>${filas.map(f => `<tr data-slug="${esc(f.slug)}">${cols.map(c => `<td>${esc(c === 'actualizado' || c === 'creado' ? String(f[c] || '').slice(0, 16).replace('T', ' ') : f[c])}</td>`).join('')}</tr>`).join('')}</tbody>`;
+      + `<tbody>${filas.map(f => `<tr data-slug="${esc(f.slug)}">${cols.map(c => `<td data-col="${esc(c)}"${String(f[c] ?? '').trim() ? '' : ' class="vacia"'}>${esc(c === 'actualizado' || c === 'creado' ? String(f[c] || '').slice(0, 16).replace('T', ' ') : f[c])}</td>`).join('')}</tr>`).join('')}</tbody>`;
   }
   // Propiedades fijas que faltan + botón Completar (pide el dueño una vez y lo guarda).
   let propsInfo = null;
@@ -413,7 +475,7 @@
   $('#completar-props').addEventListener('click', async () => {
     let dueno;
     if (!propsInfo?.dueno || propsInfo.faltan?.dueno?.length) {
-      dueno = prompt('¿Quién es el dueño de las páginas que no tienen dueño? (se guarda en datos/config.json)', propsInfo?.dueno || '');
+      dueno = await BeeUI.pedirTexto({ titulo: 'Completar propiedades', nota: 'Se le pone a las páginas que no tienen dueño y se guarda en datos/config.json.', etiqueta: '¿Quién es el dueño?', valor: propsInfo?.dueno || '', boton: 'Completar' });
       if (dueno === null) return;
       dueno = dueno.trim(); if (!dueno) return;
     }
@@ -423,6 +485,7 @@
       await vistaTabla();
     } catch (e) { $('#props-faltan').innerHTML = `<span class="error">${esc(e.message)}</span>`; }
   });
+  $('#orden-tabla').addEventListener('change', e => { const [c, a] = e.target.value.split('|'); ordenCol = c; ordenAsc = a === '1'; pintarTabla(); });
   $('#filtro-cat').addEventListener('change', pintarTabla);
   $('#filtro-texto').addEventListener('input', pintarTabla);
   $('#tabla-db').addEventListener('click', e => {
@@ -433,10 +496,9 @@
   let mapaGrafo;
   async function vistaGrafo() {
     // Entrar al mapa es lectura. Solo se cierra un guardado editado de verdad.
-    if (pagina && envioPagina) await envioPagina.catch(() => {});
-    if (pagina && cambiosPendientes) await guardar();
+    if (pagina) await guardar();
     if (location.hash !== '#/grafo') return;
-    if (pagina && cambiosPendientes) {
+    if (pagina && sucio) {
       history.replaceState(null, '', '#/p/' + pagina.slug);
       return;
     }
@@ -453,7 +515,7 @@
     const [v, lista] = await Promise.all([api('GET', '/api/recibos/verificar'), api('GET', '/api/recibos')]);
     $('#verificacion').innerHTML = v.ok ? `✅ Cadena íntegra: ${v.total} recibos, ninguno alterado.` : `<span class="error">⚠️ Cadena rota en el recibo #${v.roto_en}. Alguien editó el historial.</span>`;
     $('#tabla-recibos').innerHTML = '<tr><th>#</th><th>Fecha</th><th>Acción</th><th>Página</th><th>Quién</th><th>Hash</th></tr>'
-      + lista.map(r => `<tr><td>${r.n}</td><td>${esc(r.fecha.slice(0, 19).replace('T', ' '))}</td><td>${esc(r.accion)}</td><td>${r.slug ? `<a href="#/p/${esc(r.slug)}">${esc(r.slug)}</a>` : `<small>${esc(r.detalle ? Object.entries(r.detalle).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ').slice(0, 160) : '')}</small>`}</td><td>${esc(r.quien)}</td><td><code>${esc(r.hash.slice(0, 12))}</code></td></tr>`).join('');
+      + lista.map(r => `<tr><td data-l="#">${r.n}</td><td data-l="Fecha">${esc(r.fecha.slice(0, 19).replace('T', ' '))}</td><td data-l="Acción">${esc(r.accion)}</td><td data-l="Página">${r.slug ? `<a href="#/p/${esc(r.slug)}">${esc(r.slug)}</a>` : `<small>${esc(r.detalle ? Object.entries(r.detalle).map(([k, v]) => `${k}: ${typeof v === 'object' ? JSON.stringify(v) : v}`).join(' · ').slice(0, 160) : '')}</small>`}</td><td data-l="Quién">${esc(r.quien)}</td><td data-l="Hash"><code>${esc(r.hash.slice(0, 12))}</code></td></tr>`).join('');
   }
 
   // ---------- IA: proveedor/modelo, chat y agente
@@ -503,8 +565,15 @@
     $('#ia-proveedor').value = iaEstado.proveedor;
     $('#ia-base').value = iaEstado.base_url || '';
     pintarCamposProveedor();
+    pintarResumenIA();
     await cargarModelos();
   }
+  // En el celular los ajustes se pliegan cuando ya hay modelo; en compu siempre están a la vista.
+  function pintarResumenIA() {
+    $('#ia-resumen').textContent = `${NOMBRE_PROV[iaEstado.proveedor]} · ${iaEstado.modelo || 'escoge modelo'}`;
+    $('#ia-ajustes').open = !BeeMovil.es() || !iaEstado.modelo;
+  }
+  BeeMovil.mq.addEventListener('change', () => { if (!BeeMovil.es()) $('#ia-ajustes').open = true; });
   $('#ia-proveedor').addEventListener('change', () => { pintarCamposProveedor(); if (iaEstado.proveedor === $('#ia-proveedor').value || $('#ia-proveedor').value === 'ollama' || iaEstado.llaves[$('#ia-proveedor').value]) cargarModelos(); else { $('#ia-modelo').innerHTML = '<option value="">— pon la llave y Guardar —</option>'; $('#ia-config-estado').textContent = ''; } });
   $('#ia-base').addEventListener('input', pintarAviso);
   $('#ia-refrescar').addEventListener('click', cargarModelos);
@@ -519,6 +588,7 @@
       $('#ia-llave').value = '';
       pintarCamposProveedor();
       $('#ia-config-estado').textContent = `Guardado: ${NOMBRE_PROV[iaEstado.proveedor]}${iaEstado.modelo ? ' · ' + iaEstado.modelo : ' · falta escoger modelo'}`;
+      pintarResumenIA();
       if (!iaEstado.modelo || llave) await cargarModelos();
     } catch (err) {
       $('#ia-config-estado').innerHTML = `<span class="error">${esc(err.message)}</span>`;
@@ -558,7 +628,7 @@
     }
   }
   $('#form-ia').addEventListener('submit', e => { e.preventDefault(); mandar(); });
-  $('#pregunta').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); mandar(); } });
+  $('#pregunta').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !BeeMovil.es()) { e.preventDefault(); mandar(); } });
   $('#ia-limpiar').addEventListener('click', () => { chat = []; pintarChat(); });
   $('#ia-chat').addEventListener('click', e => {
     const b = e.target.closest('.btn-correr'); if (!b) return;
@@ -567,11 +637,13 @@
     setTimeout(() => correrComando(c.comando), 50);
   });
 
+  const AYUDA_PREGUNTA = $('#pregunta').placeholder;
   async function vistaIA() {
     if (pagina) await guardar();
     pagina = null; mostrar('ia');
     await cargarIA().catch(e => { $('#ia-config-estado').innerHTML = `<span class="error">${esc(e.message)}</span>`; });
-    $('#pregunta').focus();
+    $('#pregunta').placeholder = BeeMovil.es() ? 'Pregúntale a tus páginas…' : AYUDA_PREGUNTA;
+    if (!BeeMovil.es()) $('#pregunta').focus(); // en el cel, el teclado sale cuando tocas la caja
   }
 
   // ---------- Terminal (ejecutor de comandos con salida en vivo)
@@ -587,8 +659,8 @@
     if (!procActual) terminalVista.estado(t.activa ? 'lista' : 'apagada',
       t.activa ? `${t.plataforma} · límite ${t.timeout_s} s · cada comando deja recibo.` : (t.motivo || 'La terminal está deshabilitada por el servidor.'));
     $('#term-cwd').placeholder = t.cwd;
-    $('#form-term button').disabled = !t.activa; $('#term-comando').disabled = !t.activa;
-    if (t.activa) $('#term-comando').focus();
+    $('#term-ejecutar').disabled = !t.activa; $('#term-comando').disabled = !t.activa;
+    if (t.activa && !BeeMovil.es()) $('#term-comando').focus(); // en el cel el foco sube el teclado y recorre la vista
   }
   async function correrComando(comando, lanzar = () => api('POST', '/api/terminal', { comando, cwd: $('#term-cwd').value.trim() || undefined })) {
     if (!termActiva) { escribirTerm('La terminal está apagada: abre arrancar-terminal.bat (o ./arrancar-terminal.sh), o arranca con BEEDOCS_TERMINAL=1.\n', 'err'); return; }
@@ -601,7 +673,11 @@
     terminalVista.estado('preparando');
     let p;
     try { p = await lanzar(); }
-    catch (e) { terminalVista.estado('fallo'); escribirTerm(e.message + '\n', 'err'); bee('failed'); return; }
+    catch (e) {
+      terminalVista.estado('fallo'); escribirTerm(e.message + '\n', 'err'); bee('failed');
+      if (e.status === 401) escribirTerm('Ponlo con 🔑 Poner token, en el menú, y vuelve a correr el comando.\n');
+      return;
+    }
     procActual = p.id; $('#term-matar').disabled = false; bee('running');
     terminalVista.estado('en-curso');
     let cierre = false;
@@ -638,6 +714,9 @@
     procActual = null; $('#term-matar').disabled = true;
   }
   $('#form-term').addEventListener('submit', e => { e.preventDefault(); const c = $('#term-comando').value.trim(); if (!c) return; $('#term-comando').value = ''; correrComando(c); });
+  // En el celular no hay flecha arriba: este botón trae el comando anterior sin cerrar el teclado.
+  $('#term-anterior').addEventListener('mousedown', e => e.preventDefault());
+  $('#term-anterior').addEventListener('click', () => { if (histPos > 0) $('#term-comando').value = histTerm[--histPos]; });
   $('#term-comando').addEventListener('keydown', e => {
     if (e.key === 'ArrowUp' && histPos > 0) { e.preventDefault(); $('#term-comando').value = histTerm[--histPos]; }
     if (e.key === 'ArrowDown') { e.preventDefault(); histPos = Math.min(histPos + 1, histTerm.length); $('#term-comando').value = histTerm[histPos] || ''; }
@@ -654,6 +733,7 @@
   let agMes = null;            // Date del primer día del mes que se ve
   let agDatos = null;          // respuesta de /api/agenda
   let agEditando = null;       // evento abierto en el diálogo
+  let agPorDia = {}, agDia = null; // lo de cada día y el día tocado (celular)
 
   async function vistaAgenda() {
     if (pagina) await guardar();
@@ -687,6 +767,7 @@
         + items.map(i => `<div class="ag-item ${i.clase}" draggable="true" ${i.data} title="${esc(i.texto)}">${esc(i.texto)}</div>`).join('') + '</div>';
     }
     $('#ag-mesgrid').innerHTML = html;
+    agPorDia = porDia; pintarDia(agDia || hoy);
     // semana: hoy + 6 días (del servidor)
     const semana = [];
     const h0 = new Date(hoy + 'T00:00');
@@ -698,6 +779,21 @@
     await revisarAvisos();
   }
 
+  // Celular: debajo del mes sale lo del día que tocaste, con su botón para programar.
+  function pintarDia(iso) {
+    // Si cambiaste de mes y ese día ya no se ve, cae al día 1 del mes que estás viendo.
+    if (!document.querySelector(`.ag-dia[data-dia="${iso}"]`)) iso = fechaISO(agMes);
+    agDia = iso;
+    document.querySelectorAll('.ag-dia').forEach(d => d.classList.toggle('elegido', d.dataset.dia === iso));
+    const d = new Date(iso + 'T00:00');
+    const nombre = d.toLocaleDateString('es-MX', { weekday: 'long', day: 'numeric', month: 'long' });
+    $('#ag-diasel').innerHTML = `<h2>${esc(nombre.charAt(0).toUpperCase() + nombre.slice(1))}</h2><ul class="ag-semana">${(agPorDia[iso] || []).map(i => `<li ${i.data}>${esc(i.texto)}</li>`).join('') || '<li class="nota">Nada este día.</li>'}</ul><button type="button" class="principal" data-programar="${iso}">＋ Programar este día</button>`;
+  }
+  $('#ag-diasel').addEventListener('click', e => {
+    const b = e.target.closest('[data-programar]'); if (b) return abrirDialogo(null, b.dataset.programar);
+    const li = e.target.closest('li'); if (li) clicItem(li);
+  });
+
   $('#ag-ant').addEventListener('click', () => { agMes = new Date(agMes.getFullYear(), agMes.getMonth() - 1, 1); pintarAgenda(); });
   $('#ag-sig').addEventListener('click', () => { agMes = new Date(agMes.getFullYear(), agMes.getMonth() + 1, 1); pintarAgenda(); });
   $('#ag-hoy').addEventListener('click', () => { const h = new Date(); agMes = new Date(h.getFullYear(), h.getMonth(), 1); pintarAgenda(); });
@@ -708,6 +804,7 @@
     return false;
   }
   $('#ag-mesgrid').addEventListener('click', e => {
+    if (BeeMovil.es()) { const d = e.target.closest('.ag-dia'); if (d) pintarDia(d.dataset.dia); return; }
     const it = e.target.closest('.ag-item'); if (it && clicItem(it)) return;
     const dia = e.target.closest('.ag-dia'); if (dia) abrirDialogo(null, dia.dataset.dia);
   });
@@ -735,7 +832,7 @@
         await api('PUT', '/api/agenda/' + a.ev, { cuando: d.dataset.dia + 'T' + ev.cuando.slice(11, 16) });
       }
       bee('jumping');
-    } catch (err) { alert('No se movió: ' + err.message); }
+    } catch (err) { BeeUI.avisar('No se movió: ' + err.message, { error: true }); }
     pintarAgenda();
   });
 
@@ -774,8 +871,8 @@
     $('#ag-probar').hidden = !ev; $('#ag-borrar').hidden = !ev;
     const u = ev?.ultimo;
     $('#ag-detalle').innerHTML = ev ? `Próximo: ${ev.proximo ? esc(new Date(ev.proximo).toLocaleString('es-MX')) : '—'} · Último: ${u ? `<b>${esc(u.estado)}</b> ${esc(new Date(u.fecha).toLocaleString('es-MX'))}${u.error ? ` · <span class="error">${esc(u.error)}</span>` : ''}${u.resultado ? ` · ${esc(u.resultado.slice(0, 160))}` : ''}` : 'nunca'}` : '';
-    $('#ag-dialogo').showModal();
-    $('#ag-titulo').focus();
+    if (!$('#ag-dialogo').open) $('#ag-dialogo').showModal();
+    if (!ev || !BeeMovil.es()) $('#ag-titulo').focus();
   }
   $('#ag-cerrar').addEventListener('click', () => $('#ag-dialogo').close());
   $('#ag-form').addEventListener('submit', async e => {
@@ -801,8 +898,9 @@
     } catch (err) { $('#ag-detalle').innerHTML = `<span class="error">${esc(err.message)}</span>`; bee('failed'); }
   });
   $('#ag-borrar').addEventListener('click', async () => {
-    if (!agEditando || !confirm(`¿Borrar "${agEditando.titulo}" de la agenda?`)) return;
-    await api('DELETE', '/api/agenda/' + agEditando.id).catch(err => alert(err.message));
+    const ev = agEditando;
+    if (!ev || !await BeeUI.confirmar({ titulo: '¿Borrar de la agenda?', nota: ev.titulo, boton: 'Borrar', peligro: true })) return;
+    await api('DELETE', '/api/agenda/' + ev.id).catch(err => BeeUI.avisar('No se borró: ' + err.message, { error: true }));
     $('#ag-dialogo').close(); pintarAgenda();
   });
 
@@ -877,6 +975,9 @@
   (async () => {
     await cargarLista();
     const s = await api('GET', '/api/salud').catch(() => null);
+    $('#poner-token').hidden = !s?.protegido;
+    if (token) $('#poner-token').textContent = '🔑 Cambiar token';
+    $('#app-servidor').hidden = !navigator.userAgent.includes('BeeDocsApp/'); // solo la app de Android entiende ese enlace
     if (s?.dueno) window.BeeCompanion?.nombre?.(s.dueno);
     if (s) $('#estado-servidor').textContent = `v${s.version} · ${s.paginas} páginas · ${s.recibos.ok ? 'recibos ✓' : 'recibos ⚠️'}${s.protegido ? ' · 🔒' : ''} · IA ${s.ia.nube ? '☁' : '🏠'} ${s.ia.proveedor}${s.terminal ? ' · ⌨' : ''}`;
     rutear();

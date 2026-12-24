@@ -34,7 +34,7 @@ Escribe esto al inicio de un párrafo vacío (con el espacio):
 | `[] ` | Tarea |
 | `> ` | Cita |
 
-Para reordenar, arrastra el bloque.
+Para reordenar, arrastra el bloque. En el celular, usa **Subir** y **Bajar** (sección 23).
 
 ## 5. Tablas
 
@@ -92,6 +92,8 @@ Cuadro de arriba, o Ctrl+K.
 
 ## 13. Token
 
+En el menú, **🔑 Poner token** lo guarda en ese dispositivo sin esperar a que te lo pida. Si está mal, te lo dice y lo vuelve a pedir.
+
 Para que solo quien tenga el token pueda escribir, arranca con `BEEDOCS_TOKEN`:
 
 ```bash
@@ -145,7 +147,7 @@ Los binarios no van en git: se arman con `empaque/construir.sh` (Linux/macOS) o 
 | Linux x64 | `beedocs-linux-x64` | `chmod +x beedocs-linux-x64 && ./beedocs-linux-x64` |
 | macOS Intel | `beedocs-macos-x64` | `chmod +x beedocs-macos-x64 && ./beedocs-macos-x64`. **Va sin firmar**: Gatekeeper pedirá permiso (clic derecho → Abrir, o Ajustes → Privacidad y seguridad → "Abrir de todos modos"; o `xattr -d com.apple.quarantine <archivo>`). |
 | macOS Apple Silicon | `beedocs-macos-arm64` | Igual, pero además el arm64 exige firma ad-hoc: `codesign --sign - beedocs-macos-arm64` (una vez, en el Mac). |
-| Android | `BeeDocs-android.apk` | Copia la APK al celular y ábrela (permite "instalar apps desconocidas"). Es un visor: en ⋮ → Servidor pon la dirección de un BeeDocs corriendo (por defecto `http://127.0.0.1:3880`; la de Necua por Tailscale, `http://100.x.y.z:3880`). |
+| Android | `BeeDocs-android.apk` | Copia la APK al celular y ábrela (permite "instalar apps desconocidas"). Es un visor: en **Menú → Cambiar servidor** (o Atrás desde la primera página) pon la dirección de un BeeDocs corriendo (por defecto `http://127.0.0.1:3880`; para otra máquina de tu red, usa su dirección). |
 
 Al arrancar, el ejecutable abre el navegador solo (apágalo con `BEEDOCS_NO_NAVEGADOR=1`). Tus datos quedan en la carpeta **`BeeDocs-datos`** junto al ejecutable (o donde diga `BEEDOCS_DATOS`). Las demás variables funcionan igual.
 
@@ -253,3 +255,35 @@ Trae dos de ejemplo: **Pruebas de BeeDocs** (`node --test`) y **Verificar recibo
 - `BEEDOCS_PAQUETE=colmena` agrega `paginas-colmena/` (Reglas de las sillas de La Colmena) la primera vez.
 - Tus páginas, recibos, agenda, llaves, config y herramientas viven en `datos/`, que no sube al repo (`.gitignore`).
 
+## 23. En el celular
+
+Con pantalla chica BeeDocs cambia de forma. Tus páginas son las mismas.
+
+**Barra de abajo** (con el cel de lado, a la izquierda):
+
+| Botón | Qué hace |
+|---|---|
+| ☰ Menú | Buscador, vistas, tus páginas y el token. Se cierra con ✕ o con Atrás |
+| 🔍 Buscar | Abre el menú listo para escribir |
+| ＋ Nueva | Página nueva |
+| 📅 Agenda | El mes. Con globito rojo si hay avisos |
+| IA | Preguntarle a tus páginas. Ahí vive la mascota |
+
+**Editar:** toca un bloque y sale su barra, pegada al teclado:
+
+| Botón | Qué hace |
+|---|---|
+| ＋ Bloque | Pone un bloque nuevo abajo |
+| Aa Tipo | Cambia el tipo sin perder el texto |
+| ↑ Subir, ↓ Bajar | Mueve el bloque |
+| 🗑 Borrar | Lo quita. Tienes 8 segundos para **Deshacer** |
+| ✓ Listo | Termina y regresa la barra de abajo |
+
+- **Propiedades:** van plegadas en un renglón debajo del título. Tócalo para abrirlas.
+- **Vista tabla y Recibos:** cada fila sale como tarjeta. Ordena con **Ordenar por**.
+- **Agenda:** los puntos dicen qué días tienen algo. Toca un día y abajo sale su lista con **＋ Programar este día**. Para mover un evento, ábrelo y cambia el día.
+- **IA:** Enter hace un renglón nuevo; se manda con **Mandar**.
+- **Terminal:** la salida llena la pantalla y la caja del comando queda siempre abajo. **↑** trae el comando anterior.
+- **Grafo:** buscar y colores arriba, botones abajo. Toca una página para prender sus vecinas y luego **Abrir página**. Arrástrala para mover su racimo; pellizca para acercar.
+
+BeeDocs solo guarda cuando cambias algo. Leer una página ya no deja recibo.
