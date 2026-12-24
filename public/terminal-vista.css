@@ -1,0 +1,185 @@
+/* © 2026 iArtLabs / Javier Arturo Torres Casillas — cabina de Terminal */
+#vista-terminal {
+  --term-paper: #17161c;
+  --term-panel: #201e28;
+  --term-line: #4c465e;
+  --term-text: #f5ebd8;
+  --term-muted: #c5bcd1;
+  --term-honey: #ffd478;
+  --term-violet: #cdb5ff;
+  --term-good: #a5edb3;
+  --term-bad: #ffb3a8;
+  max-width: 1110px;
+  min-width: 0;
+}
+.term-cabina {
+  color: var(--term-text);
+  background: var(--term-paper);
+  border: 1px solid var(--term-line);
+  border-radius: 20px;
+  overflow: hidden;
+  box-shadow: 0 15px 38px #05040b38;
+}
+.term-cabina [hidden] { display: none !important; }
+.term-cabecera {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: clamp(1rem, 4vw, 1.9rem);
+  background: radial-gradient(ellipse at 98% 5%, #442e61 0%, transparent 60%), #211e2b;
+  border-bottom: 1px solid var(--term-line);
+}
+.term-cabecera::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  pointer-events: none;
+  opacity: .40;
+  background: repeating-linear-gradient(125deg, transparent 0 14px, #cdb5ff20 15px, transparent 17px 30px);
+  mask-image: linear-gradient(to left, #000, transparent 70%);
+}
+.term-marca, .term-seccion {
+  color: var(--term-violet);
+  font: 700 .69rem/1.35 var(--mono);
+  letter-spacing: .13em;
+  text-transform: uppercase;
+}
+.term-cabecera h1 { margin: .28rem 0 .35rem; font-size: clamp(1.65rem, 4vw, 2.45rem); line-height: 1; }
+.term-cabecera p { max-width: 42ch; margin: 0; line-height: 1.42; color: var(--term-muted); }
+.term-distintivo {
+  display: grid;
+  place-items: center;
+  width: clamp(68px, 18vw, 106px);
+  aspect-ratio: 1;
+  flex: 0 0 auto;
+  background: #9d6af82f;
+  clip-path: polygon(25% 4%,75% 4%,100% 50%,75% 96%,25% 96%,0 50%);
+}
+.term-distintivo img { width: 94%; height: 94%; object-fit: contain; }
+.term-datos { display: flex; flex-wrap: wrap; gap: .55rem .75rem; align-items: baseline; padding: .82rem 1rem; border-bottom: 1px solid var(--term-line); background: var(--term-panel); }
+.term-datos p { margin: 0; font-size: .81rem; color: var(--term-muted); overflow-wrap: anywhere; }
+.term-insignia {
+  --luz: var(--term-violet);
+  display: inline-flex;
+  align-items: center;
+  gap: .43rem;
+  flex: 0 0 auto;
+  border: 1px solid #625674;
+  border-radius: 999px;
+  padding: .25rem .55rem;
+  color: var(--luz);
+  background: #17131f;
+  font: 700 .72rem/1.3 var(--mono);
+}
+.term-insignia::before { content: ""; width: .48rem; height: .48rem; background: currentColor; border-radius: 50%; }
+#vista-terminal[data-estado="apagada"] .term-insignia { --luz: var(--term-muted); }
+#vista-terminal[data-estado="en-curso"] .term-insignia,
+#vista-terminal[data-estado="preparando"] .term-insignia { --luz: var(--term-honey); }
+#vista-terminal[data-estado="lista"] .term-insignia,
+#vista-terminal[data-estado="completa"] .term-insignia { --luz: var(--term-good); }
+#vista-terminal[data-estado="fallo"] .term-insignia,
+#vista-terminal[data-estado="cortada"] .term-insignia { --luz: var(--term-bad); }
+.term-controles {
+  display: grid;
+  grid-template-columns: minmax(0,1fr) auto;
+  align-items: end;
+  gap: .7rem;
+  padding: 1rem;
+  border-bottom: 1px solid var(--term-line);
+}
+.term-controles label, .term-comando-etiqueta { display: grid; gap: .35rem; min-width: 0; }
+.term-cabina input {
+  width: 100%;
+  min-width: 0;
+  min-height: 2.6rem;
+  padding: .52rem .65rem;
+  color: var(--term-text);
+  background: #111016;
+  border: 1px solid #645b75;
+  border-radius: .55rem;
+  font-family: var(--mono);
+}
+.term-cabina input::placeholder { color: #b2a8c1; opacity: 1; }
+.term-cabina button {
+  min-height: 2.55rem;
+  padding: .42rem .67rem;
+  font-size: .81rem;
+  font-weight: 650;
+  color: var(--term-text);
+  background: #2b2536;
+  border: 1px solid #645b75;
+  border-radius: .55rem;
+  cursor: pointer;
+}
+.term-cabina button:hover:not(:disabled) { background: #423451; }
+.term-cabina button:disabled { cursor: default; }
+.term-cabina button[aria-pressed="true"] { border-color: #c0a5ee; color: var(--term-violet); }
+.term-cabina :focus-visible { outline: 2px solid var(--term-honey); outline-offset: 2px; }
+.term-cabina #term-matar:not(:disabled) { color: var(--term-bad); }
+.term-salida-caja { padding: .8rem 1rem 0; min-width: 0; }
+.term-salida-cabeza {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: .45rem .72rem;
+  margin: 0 0 .62rem;
+}
+.term-herramientas { display: flex; flex-wrap: wrap; gap: .36rem; }
+.term-salida-marco { position: relative; }
+.term-salida-vacia {
+  position: absolute;
+  pointer-events: none;
+  inset: 1.05rem 1rem auto;
+  margin: 0;
+  color: var(--term-muted);
+  font-size: .8rem;
+}
+.term-cabina .term-salida {
+  font: .86rem/1.6 var(--mono);
+  color: var(--term-text);
+  background: #121116;
+  border: 1px solid #544b65;
+  border-radius: .7rem;
+  padding: 1rem;
+  margin: 0;
+  height: clamp(13rem, 42vh, 33rem);
+  overflow: auto;
+  overscroll-behavior: contain;
+  white-space: pre;
+  word-break: normal;
+  tab-size: 4;
+  scrollbar-color: #75678f #181620;
+}
+.term-cabina .term-salida.term-ajustada { white-space: pre-wrap; overflow-wrap: anywhere; }
+.term-cabina .term-salida .err { color: var(--term-bad); }
+.term-cabina .term-salida .cmd { color: var(--term-honey); font-weight: 700; }
+.term-cabina .term-salida .fin { color: var(--term-good); }
+.term-cabina .term-entrada {
+  margin: 0;
+  padding: .8rem 1rem 1.05rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  column-gap: .55rem;
+}
+#vista-terminal .term-cabina .term-entrada { margin-right: 0; }
+.term-prompt { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; gap: .52rem; }
+.term-prompt > span { color: var(--term-honey); font: 800 1rem/1 var(--mono); }
+.term-cabina #term-ejecutar { background: var(--term-honey); color: #231908; border-color: #ffe3a9; padding-inline: .9rem; }
+.term-cabina #term-ejecutar:hover:not(:disabled) { background: #ffe1a2; }
+.term-atajos { grid-column: 1 / -1; margin: .45rem 0 0; color: var(--term-muted); font-size: .75rem; }
+@media (max-width: 585px) {
+  .term-datos, .term-controles, .term-salida-caja, .term-cabina .term-entrada { padding-left: .68rem; padding-right: .68rem; }
+  .term-controles { grid-template-columns: minmax(0, 1fr); }
+  .term-controles button { justify-self: start; }
+  .term-cabina button { min-height: 2.75rem; }
+  .term-cabina input { font-size: 1rem; } /* evita zoom de input en iOS */
+}
+@media (forced-colors: active) {
+  .term-cabina, .term-controles, .term-insignia, .term-cabina .term-salida { border-color: ButtonText; }
+}

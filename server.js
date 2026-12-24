@@ -19,7 +19,7 @@ const { completar: completarFijas, FIJAS, categoriaPorNombre } = require('./lib/
 const { Laboratorio } = require('./lib/laboratorio');
 const { tomarCandado } = require('./lib/candado');
 
-const VERSION = '0.3.0';
+const VERSION = '0.4.0';
 const RAIZ = __dirname;
 // Empaquetado (pkg): los assets viven en el snapshot (solo lectura) y los datos
 // van en "BeeDocs-datos" junto al ejecutable, que sí es escribible.

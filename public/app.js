@@ -61,6 +61,8 @@
   let pagina = null;     // página abierta
   let bloques = [];      // modelo de bloques
   let timer = null;
+  let cambiosPendientes = false;
+  let envioPagina = null;
 
   const TIPOS_MENU = [
     ['parrafo', 'Texto', 'Párrafo normal'], ['h1', 'Título 1', 'Encabezado grande'], ['h2', 'Título 2', 'Encabezado medio'],
@@ -80,6 +82,7 @@
   // ---------- Página
   async function abrir(slug) {
     pagina = await api('GET', '/api/paginas/' + slug);
+    cambiosPendientes = false;
     bloques = BeeBloques.aBloques(pagina.cuerpo);
     if (!bloques.length) bloques.push({ tipo: 'parrafo', texto: '' });
     mostrar('pagina');
@@ -159,6 +162,7 @@
 
   // ---------- Guardado con recibo
   function programarGuardado() {
+    cambiosPendientes = true;
     $('#guardado').textContent = 'Cambios sin guardar…';
     clearTimeout(timer);
     timer = setTimeout(guardar, 1200);
@@ -167,15 +171,24 @@
   async function guardar() {
     if (!pagina) return;
     clearTimeout(timer);
-    const props = {};
+    timer = null;
+    cambiosPendientes = false;
+    const actual = pagina, props = {};
     document.querySelectorAll('[data-prop]').forEach(i => { props[i.dataset.prop] = i.value; });
+    const envio = api('PUT', '/api/paginas/' + actual.slug, { ...props, titulo: $('#titulo').value.trim() || 'Sin título', icono: $('#icono').value || '📄', cuerpo: BeeBloques.aMarkdown(bloques) });
+    envioPagina = envio;
     try {
-      const r = await api('PUT', '/api/paginas/' + pagina.slug, { ...props, titulo: $('#titulo').value.trim() || 'Sin título', icono: $('#icono').value || '📄', cuerpo: BeeBloques.aMarkdown(bloques) });
-      Object.assign(pagina, r);
+      const r = await envio;
+      if (pagina !== actual) return;
+      Object.assign(actual, r);
       $('#guardado').textContent = `Guardado · recibo #${r.recibo.n} · ${r.recibo.hash.slice(0, 10)}`;
       cargarLista();
     } catch (e) {
+      if (pagina !== actual) return;
+      cambiosPendientes = true;
       $('#guardado').innerHTML = `<span class="error">No se guardó: ${esc(e.message)}</span>`;
+    } finally {
+      if (envioPagina === envio) envioPagina = null;
     }
   }
 
@@ -417,17 +430,22 @@
     const tr = e.target.closest('tr[data-slug]'); if (tr) location.hash = '#/p/' + tr.dataset.slug;
   });
 
+  let mapaGrafo;
   async function vistaGrafo() {
-    if (pagina) await guardar();
+    // Entrar al mapa es lectura. Solo se cierra un guardado editado de verdad.
+    if (pagina && envioPagina) await envioPagina.catch(() => {});
+    if (pagina && cambiosPendientes) await guardar();
+    if (location.hash !== '#/grafo') return;
+    if (pagina && cambiosPendientes) {
+      history.replaceState(null, '', '#/p/' + pagina.slug);
+      return;
+    }
     pagina = null; mostrar('grafo');
-    const { nodos, aristas } = await api('GET', '/api/grafo');
-    const W = 800, H = 560, cx = W / 2, cy = H / 2, rad = Math.min(W, H) / 2 - 70;
-    const pos = {};
-    nodos.forEach((n, k) => { const a = (k / Math.max(nodos.length, 1)) * Math.PI * 2 - Math.PI / 2; pos[n.id] = [cx + rad * Math.cos(a), cy + rad * Math.sin(a)]; });
-    $('#grafo').innerHTML = aristas.map(a => `<line x1="${pos[a.de][0]}" y1="${pos[a.de][1]}" x2="${pos[a.a][0]}" y2="${pos[a.a][1]}"/>`).join('')
-      + nodos.map(n => `<g data-slug="${esc(n.id)}"><circle cx="${pos[n.id][0]}" cy="${pos[n.id][1]}" r="9"/><text x="${pos[n.id][0] + 12}" y="${pos[n.id][1] + 4}">${esc((n.icono || '') + ' ' + n.titulo)}</text></g>`).join('');
+    const red = await api('GET', '/api/grafo');
+    if (location.hash !== '#/grafo') return;
+    mapaGrafo ||= BeeGrafoCanvas.montar($('#vista-grafo'), slug => { location.hash = '#/p/' + slug; });
+    mapaGrafo.mostrar(red);
   }
-  $('#grafo').addEventListener('click', e => { const g = e.target.closest('g[data-slug]'); if (g) location.hash = '#/p/' + g.dataset.slug; });
 
   async function vistaRecibos() {
     if (pagina) await guardar();
@@ -559,19 +577,15 @@
   // ---------- Terminal (ejecutor de comandos con salida en vivo)
   const histTerm = []; let histPos = 0; let procActual = null; let termActiva = false;
   try { histTerm.push(...JSON.parse(sessionStorage.getItem('beedocs.term') || '[]')); histPos = histTerm.length; } catch { /* nada */ }
-  function escribirTerm(texto, clase) {
-    const pre = $('#term-salida');
-    const pegado = pre.scrollTop + pre.clientHeight >= pre.scrollHeight - 30;
-    const s = document.createElement('span'); if (clase) s.className = clase; s.textContent = texto; pre.appendChild(s);
-    if (pegado) pre.scrollTop = pre.scrollHeight;
-  }
+  const terminalVista = window.BeeTerminalVista.montar(document);
+  const escribirTerm = terminalVista.escribir;
   async function vistaTerminal() {
     if (pagina) await guardar();
     pagina = null; mostrar('terminal');
     const t = await api('GET', '/api/terminal');
     termActiva = t.activa;
-    $('#term-estado').className = 'aviso ' + (t.activa ? 'local' : 'apagada');
-    $('#term-estado').textContent = t.activa ? `Terminal PRENDIDA en ${t.plataforma} · timeout ${t.timeout_s} s · cada comando deja recibo.` : t.motivo;
+    if (!procActual) terminalVista.estado(t.activa ? 'lista' : 'apagada',
+      t.activa ? `${t.plataforma} · límite ${t.timeout_s} s · cada comando deja recibo.` : (t.motivo || 'La terminal está deshabilitada por el servidor.'));
     $('#term-cwd').placeholder = t.cwd;
     $('#form-term button').disabled = !t.activa; $('#term-comando').disabled = !t.activa;
     if (t.activa) $('#term-comando').focus();
@@ -584,10 +598,13 @@
     histTerm.splice(0, Math.max(0, histTerm.length - 200)); histPos = histTerm.length;
     try { sessionStorage.setItem('beedocs.term', JSON.stringify(histTerm)); } catch { /* nada */ }
     escribirTerm(`$ ${comando}\n`, 'cmd');
+    terminalVista.estado('preparando');
     let p;
     try { p = await lanzar(); }
-    catch (e) { escribirTerm(e.message + '\n', 'err'); bee('failed'); return; }
+    catch (e) { terminalVista.estado('fallo'); escribirTerm(e.message + '\n', 'err'); bee('failed'); return; }
     procActual = p.id; $('#term-matar').disabled = false; bee('running');
+    terminalVista.estado('en-curso');
+    let cierre = false;
     try {
       const r = await fetch('/api/terminal/' + p.id, { headers: token ? { 'X-BeeDocs-Token': token } : {} });
       const lector = r.body.getReader(); const dec = new TextDecoder(); let buf = '';
@@ -602,10 +619,22 @@
           const datos = JSON.parse(d);
           if (ev === 'stdout') escribirTerm(datos);
           else if (ev === 'stderr') escribirTerm(datos, 'err');
-          else if (ev === 'fin') { escribirTerm(`[salió con código ${datos.codigo ?? '—'}${datos.senal ? ' · ' + datos.senal : ''} · ${datos.duracion_ms} ms]\n`, datos.codigo === 0 ? 'fin' : 'err'); bee(datos.codigo === 0 ? 'jumping' : 'failed'); }
+          else if (ev === 'fin') {
+            cierre = true;
+            terminalVista.estado(datos.codigo === 0 ? 'completa' : 'fallo');
+            escribirTerm(`[salió con código ${datos.codigo ?? '—'}${datos.senal ? ' · ' + datos.senal : ''} · ${datos.duracion_ms} ms]\n`, datos.codigo === 0 ? 'fin' : 'err');
+            bee(datos.codigo === 0 ? 'jumping' : 'failed');
+          }
         }
       }
-    } catch (e) { escribirTerm(`[stream cortado: ${e.message}]\n`, 'err'); }
+      if (!cierre) {
+        terminalVista.estado('cortada');
+        escribirTerm('[Conexión cerrada sin confirmar el resultado del proceso.]\n', 'err');
+      }
+    } catch (e) {
+      if (!cierre) terminalVista.estado('cortada');
+      escribirTerm(`[stream cortado: ${e.message}]\n`, 'err');
+    }
     procActual = null; $('#term-matar').disabled = true;
   }
   $('#form-term').addEventListener('submit', e => { e.preventDefault(); const c = $('#term-comando').value.trim(); if (!c) return; $('#term-comando').value = ''; correrComando(c); });
@@ -614,7 +643,7 @@
     if (e.key === 'ArrowDown') { e.preventDefault(); histPos = Math.min(histPos + 1, histTerm.length); $('#term-comando').value = histTerm[histPos] || ''; }
   });
   $('#term-matar').addEventListener('click', () => { if (procActual) api('POST', `/api/terminal/${procActual}/matar`).catch(e => escribirTerm(e.message + '\n', 'err')); });
-  $('#term-limpiar').addEventListener('click', () => { $('#term-salida').textContent = ''; });
+  $('#term-limpiar').addEventListener('click', terminalVista.limpiar);
 
   // ---------- Agenda: calendario del mes + BZZ y tareas programadas
   const ICONO_TIPO = { nota: '📝', recordatorio: '⏰', bzz: '🐝', ia: '🤖' };

@@ -1,0 +1,17 @@
+/* © 2026 iArtLabs / Javier Arturo Torres Casillas */
+#vista-grafo .grafo-malla { color: #f7e9d5; background: #272423; border: 1px solid #514940; border-radius: 12px; overflow: hidden; }
+.grafo-barra { display: flex; flex-wrap: wrap; gap: .55rem; padding: .7rem; align-items: center; }
+.grafo-busqueda { display: flex; flex: 1 1 17rem; gap: .45rem; align-items: center; }
+.grafo-busqueda input { flex: 1 1 auto; width: 0; min-width: 5rem; }
+.grafo-controles { display: flex; flex-wrap: wrap; gap: .4rem; }
+.grafo-barra button, .grafo-busqueda input, #grafo-resultados button { color: #f7e9d5; background: #36312d; border: 1px solid #766658; padding: .45rem .7rem; border-radius: .4rem; min-height: 2.5rem; }
+.grafo-barra button:focus-visible, .grafo-busqueda input:focus-visible, #grafo-resultados button:focus-visible, #grafo:focus-visible { outline: 2px solid #efc678; outline-offset: -2px; }
+.grafo-barra button:disabled { opacity: .58; cursor: not-allowed; }
+#grafo-resultados { max-height: 9rem; overflow: auto; list-style: none; display: flex; flex-wrap: wrap; gap: .35rem; margin: 0; padding: .1rem .7rem .5rem; }
+#grafo-resultados[hidden] { display: none; }
+#grafo-resultados button { max-width: 100%; text-align: left; overflow-wrap: anywhere; }
+#grafo-estado { margin: 0; min-height: 1.9rem; padding: .2rem .75rem .45rem; color: #e1cdb4; overflow-wrap: anywhere; }
+#grafo-lienzo { height: clamp(19rem, 57vh, 45rem); }
+#vista-grafo #grafo { display: block; width: 100%; height: 100%; background: #292725; border-radius: 0; touch-action: none; cursor: grab; }
+#vista-grafo #grafo:active { cursor: grabbing; }
+#vista-grafo #grafo[hidden] { display: none; }

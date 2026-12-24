@@ -182,13 +182,15 @@ La mascota **CyberBee × OctoHype** vive junto al chat y se mueve con lo que hac
 
 ## 19. Terminal
 
+La cabina separa el estado del proceso de su salida. **Ajustar líneas** alterna el plegado; **Ir al final** vuelve a la última salida si estabas consultando líneas anteriores. **Limpiar salida** solo limpia la vista, no cancela comandos ni borra recibos. **Detener ejecución** conserva el control de interrupción. Si el flujo se corta sin cierre, BeeDocs no lo presenta como un éxito. La apariencia no cambia los requisitos para habilitar la terminal.
+
 Vista **⌨ Terminal**. Ejecuta comandos con salida en vivo (no es una TTY completa: nada interactivo tipo `vim`).
 
 - **Apagada por default.** Se prende con **`arrancar-terminal.bat`** (Windows) o **`./arrancar-terminal.sh`**, o arrancando con `BEEDOCS_TERMINAL=1`.
 - Desde la misma máquina (`127.0.0.1`) basta con que esté prendida, aunque BeeDocs escuche también en Tailscale. Desde otra máquina exige `BEEDOCS_TOKEN`. (Antes se bloqueaba también en la misma máquina si `BEEDOCS_HOST` era la IP de Tailscale.)
 - Cada comando deja recibo (`terminal`: comando, carpeta, código de salida, quién).
 - Timeout de 10 min (`BEEDOCS_TERMINAL_TIMEOUT`, en segundos). Guarda máximo 1 MB de salida por proceso.
-- ↑ ↓ recorren el historial. **Matar** termina el proceso.
+- ↑ ↓ recorren el historial. **Detener ejecución** termina el proceso.
 
 ## 20. Agenda: calendario, BZZ y tareas programadas
 
