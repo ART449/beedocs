@@ -7,7 +7,7 @@ estado: activa
 
 # Manual rápido
 
-Detalle completo en MANUAL.md. Vuelve a [[inicio]].
+¿Primera vez? Empieza por [[empieza-aqui]]. Detalle completo en el archivo `MANUAL.md` de la carpeta de BeeDocs. Vuelve a [[inicio]].
 
 ## Atajos
 

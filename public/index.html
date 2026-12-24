@@ -6,6 +6,8 @@
 <title>BeeDocs by iArtLabs</title>
 <link rel="stylesheet" href="/estilo.css">
 <link rel="stylesheet" href="/companion.css">
+<link rel="stylesheet" href="/grafo-canvas.css">
+<link rel="stylesheet" href="/terminal-vista.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🐝%3C/text%3E%3C/svg%3E">
 </head>
 <body>
@@ -51,8 +53,24 @@
 
   <section id="vista-grafo" hidden>
     <h1>◎ Grafo de páginas</h1>
-    <p class="nota">Cada punto es una página. Las líneas son enlaces [[así]] entre páginas.</p>
-    <svg id="grafo" viewBox="0 0 800 560" role="img" aria-label="Grafo de enlaces entre páginas"></svg>
+    <p class="nota" id="grafo-ayuda">Las líneas son enlaces reales. Los grupos son categorías visuales. Arrastra, usa la rueda o pellizca para explorar. Selecciona una página y pulsa Abrir; en computadora también puedes hacer doble clic.</p>
+    <div class="grafo-malla">
+      <div class="grafo-barra">
+        <form id="grafo-form" class="grafo-busqueda" role="search" aria-label="Buscar en el grafo">
+          <input type="search" id="grafo-buscar" aria-label="Buscar página" placeholder="Buscar página…" autocomplete="off">
+          <button type="submit">Centrar</button>
+        </form>
+        <div class="grafo-controles" role="group" aria-label="Controles del grafo">
+          <button type="button" id="grafo-alejar" aria-label="Alejar">−</button>
+          <button type="button" id="grafo-acercar" aria-label="Acercar">+</button>
+          <button type="button" id="grafo-ajustar">Ver todo</button>
+          <button type="button" id="grafo-abrir" disabled>Abrir página</button>
+        </div>
+      </div>
+      <ul id="grafo-resultados" aria-label="Resultados de búsqueda" hidden></ul>
+      <p id="grafo-estado" role="status"></p>
+      <div id="grafo-lienzo"><canvas id="grafo" tabindex="0" aria-label="Mapa de enlaces; usa las flechas para desplazarte" aria-describedby="grafo-ayuda">Usa la búsqueda de arriba para encontrar y abrir una página.</canvas></div>
+    </div>
   </section>
 
   <section id="vista-recibos" hidden>
@@ -102,12 +120,47 @@
     <ul id="ag-semana" class="ag-semana"></ul>
   </section>
 
-  <section id="vista-terminal" hidden>
-    <h1>⌨ Terminal</h1>
-    <p id="term-estado" class="aviso"></p>
-    <div class="term-barra"><label>cwd <input id="term-cwd" placeholder="(carpeta del servidor)"></label><button type="button" id="term-matar" disabled>Matar</button><button type="button" id="term-limpiar" class="secundario">Limpiar</button></div>
-    <pre id="term-salida" class="term-salida" tabindex="0"></pre>
-    <form id="form-term" class="term-entrada"><span>$</span><input id="term-comando" autocomplete="off" spellcheck="false" placeholder="comando… (↑ ↓ historial)"><button>Correr</button></form>
+  <section id="vista-terminal" data-estado="consulta" aria-labelledby="term-titulo" hidden>
+    <div class="term-cabina">
+      <header class="term-cabecera">
+        <div>
+          <span class="term-marca">iArtLabs · BeeDocs</span>
+          <h1 id="term-titulo">Terminal</h1>
+          <p>Comandos, salida en vivo y recibos de ejecución.</p>
+        </div>
+        <div class="term-distintivo" aria-hidden="true"><img src="/mascotas/cyberbee-octohype/still.png" alt="" width="96" height="96"></div>
+      </header>
+      <div class="term-datos" role="status" aria-atomic="true">
+        <span id="term-insignia" class="term-insignia">Consultando</span>
+        <p id="term-estado">Leyendo el estado de la terminal…</p>
+      </div>
+      <div class="term-controles">
+        <label for="term-cwd"><span class="term-seccion">Carpeta de trabajo</span><input id="term-cwd" placeholder="Carpeta del servidor" autocapitalize="none" autocomplete="off" spellcheck="false"></label>
+        <button type="button" id="term-matar" disabled>Detener ejecución</button>
+      </div>
+      <div class="term-salida-caja">
+        <div class="term-salida-cabeza">
+          <span class="term-seccion" id="term-etiqueta">Salida del proceso</span>
+          <div class="term-herramientas" role="group" aria-label="Controles de salida">
+            <button type="button" id="term-ajuste" aria-pressed="true" aria-controls="term-salida">Ajustar líneas</button>
+            <button type="button" id="term-final" aria-controls="term-salida">Ir al final</button>
+            <button type="button" id="term-limpiar" aria-controls="term-salida">Limpiar salida</button>
+          </div>
+        </div>
+        <div class="term-salida-marco">
+          <pre id="term-salida" class="term-salida term-ajustada" role="region" aria-labelledby="term-etiqueta" tabindex="0"></pre>
+          <p id="term-vacia" class="term-salida-vacia">Aquí aparecerá la salida cuando corras un comando.</p>
+        </div>
+      </div>
+      <form id="form-term" class="term-entrada">
+        <label class="term-comando-etiqueta" for="term-comando">
+          <span class="term-seccion">Comando</span>
+          <span class="term-prompt"><span aria-hidden="true">$</span><input id="term-comando" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="Escribe un comando…" aria-describedby="term-atajos" disabled></span>
+        </label>
+        <button id="term-ejecutar" type="submit" disabled>Correr</button>
+        <p class="term-atajos" id="term-atajos">Intro para correr · ↑ y ↓ para recorrer el historial</p>
+      </form>
+    </div>
   </section>
   <section id="vista-laboratorio" hidden>
     <h1>🧪 Laboratorio</h1>
@@ -151,6 +204,8 @@
 </dialog>
 <script src="/bloques.js"></script>
 <script src="/widgets.js"></script>
+<script src="/grafo-canvas.js"></script>
+<script src="/terminal-vista.js"></script>
 <script src="/app.js"></script>
 <script src="/companion.js"></script>
 </body>
