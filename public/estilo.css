@@ -91,10 +91,6 @@ main > section { max-width: 820px; margin: 0 auto; padding: 0 40px; }
 #form-ia button { align-self: flex-start; background: var(--miel); border: 0; border-radius: 8px; padding: 8px 16px; cursor: pointer; color: #1d1d1b; font-weight: 600; }
 .respuesta { white-space: pre-wrap; line-height: 1.6; margin-top: 16px; }
 .error { color: var(--peligro); }
-#grafo { width: 100%; height: auto; background: var(--lateral); border-radius: 12px; }
-#grafo text { font-size: 12px; fill: var(--texto); }
-#grafo line { stroke: var(--linea); stroke-width: 1.5; }
-#grafo circle { fill: var(--miel); stroke: #1d1d1b; stroke-width: 1; cursor: pointer; }
 @media (max-width: 760px) { body { grid-template-columns: 1fr; } #lateral { display: none; } main > section { padding: 0 16px; } }
 /* IA v0.2: selector de proveedor, chat, pasos del agente */
 .ia-config { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: end; margin-bottom: 8px; font-size: 14px; }

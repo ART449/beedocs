@@ -52,9 +52,9 @@
   </section>
 
   <section id="vista-grafo" hidden>
-    <h1>◎ Grafo de páginas</h1>
-    <p class="nota" id="grafo-ayuda">Las líneas son enlaces reales. Los grupos son categorías visuales. Arrastra, usa la rueda o pellizca para explorar. Selecciona una página y pulsa Abrir; en computadora también puedes hacer doble clic.</p>
-    <div class="grafo-malla">
+    <h1 class="grafo-oculto">◎ Grafo de páginas</h1>
+    <div id="grafo-lienzo"><canvas id="grafo" tabindex="0" aria-label="Mapa de enlaces; usa las flechas para desplazarte" aria-describedby="grafo-ayuda">Usa la búsqueda para encontrar y abrir una página.</canvas></div>
+    <div class="grafo-flotante">
       <div class="grafo-barra">
         <form id="grafo-form" class="grafo-busqueda" role="search" aria-label="Buscar en el grafo">
           <input type="search" id="grafo-buscar" aria-label="Buscar página" placeholder="Buscar página…" autocomplete="off">
@@ -65,12 +65,14 @@
           <button type="button" id="grafo-acercar" aria-label="Acercar">+</button>
           <button type="button" id="grafo-ajustar">Ver todo</button>
           <button type="button" id="grafo-abrir" disabled>Abrir página</button>
+          <button type="button" id="grafo-pantalla" aria-pressed="false">Pantalla completa</button>
         </div>
       </div>
       <ul id="grafo-resultados" aria-label="Resultados de búsqueda" hidden></ul>
       <p id="grafo-estado" role="status"></p>
-      <div id="grafo-lienzo"><canvas id="grafo" tabindex="0" aria-label="Mapa de enlaces; usa las flechas para desplazarte" aria-describedby="grafo-ayuda">Usa la búsqueda de arriba para encontrar y abrir una página.</canvas></div>
     </div>
+    <ul id="grafo-leyenda" aria-label="Color por categoría"></ul>
+    <p class="grafo-oculto" id="grafo-ayuda">Las líneas son enlaces reales y el color es la categoría. Arrastra una página para mover su racimo, arrastra el fondo para desplazarte y usa la rueda o pellizca para acercar. Selecciona una página y pulsa Abrir; en computadora también puedes hacer doble clic.</p>
   </section>
 
   <section id="vista-recibos" hidden>

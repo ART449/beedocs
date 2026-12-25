@@ -74,7 +74,7 @@ También repara archivos con saltos de línea de Windows (CRLF), BOM o un frontm
 
 ## 9. Enlaces y grafo
 
-Escribe `[[slug]]` para enlazar a otra página. Al final de cada página salen los retroenlaces. **◎ Grafo** muestra cómo se conectan.
+Escribe `[[slug]]` para enlazar a otra página. Al final de cada página salen los retroenlaces. **◎ Grafo** muestra cómo se conectan: arrastra una página para mover su racimo, pasa el cursor para ver sus vecinas y usa **Pantalla completa** para verlo en grande (Esc para salir).
 
 ## 10. Búsqueda
 

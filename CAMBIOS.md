@@ -1,3 +1,12 @@
+# Sin publicar · grafo vivo
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- Física propia (sin dependencias): las páginas enlazadas se jalan y arrastrar una mueve su racimo.
+  Se detiene sola al acomodarse y respeta «reducir movimiento» del sistema.
+- Líneas visibles a cualquier zoom y tamaño según el número de enlaces.
+- Al pasar el cursor o elegir una página se prenden sus vecinas y se atenúa el resto.
+- El mapa ocupa toda la zona de trabajo, con controles flotantes y pantalla completa (Esc para salir).
+
 # BeeDocs 0.4.0 · candidato
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 
