@@ -35,6 +35,7 @@ Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibo
 - `lib/laboratorio.js` — registro de herramientas (`herramientas/` y `datos/herramientas/`) que corren por la terminal.
 - `lib/buscar.js` — búsqueda BM25.
 - `lib/recibos.js` — recibos encadenados con sha256.
+- `lib/emparejar.js` — códigos de un solo uso (QR) y token propio por dispositivo.
 - `lib/candado.js` — una sola instancia por carpeta de datos (`datos/instancia.<n>.lock`, con latido).
 - `lib/ia.js` — proveedores de IA (ollama, gemini, openai compatible, anthropic).
 - `lib/agente.js` — ciclo del agente (protocolo JSON en texto, máx. 6 pasos).
