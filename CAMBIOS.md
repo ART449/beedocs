@@ -1,3 +1,16 @@
+# Sin publicar · grafo vivo y celular
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- Física propia (sin dependencias): las páginas enlazadas se jalan y arrastrar una mueve su racimo.
+  Se detiene sola al acomodarse y respeta «reducir movimiento» del sistema.
+- Líneas visibles a cualquier zoom y tamaño según el número de enlaces.
+- Al pasar el cursor o elegir una página se prenden sus vecinas y se atenúa el resto.
+- El mapa ocupa toda la zona de trabajo, con controles flotantes y pantalla completa (Esc para salir).
+- Celular: barra de abajo, menú en hoja, barra para editar bloques, agenda por día y
+  tablas en tarjetas. Terminal y grafo llenan la pantalla. Detalle en MANUAL.md, sección 23.
+- La app de Android trae su código listo, sin APK armada: quita la barra de título que
+  tapaba los encabezados.
+
 # BeeDocs 0.5.0
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 

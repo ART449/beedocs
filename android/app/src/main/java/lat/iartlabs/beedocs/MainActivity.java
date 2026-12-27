@@ -6,13 +6,18 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
 import android.content.SharedPreferences;
-import android.graphics.Bitmap;
+import android.graphics.Color;
+import android.graphics.Insets;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.Menu;
 import android.view.MenuItem;
-import android.view.ViewGroup;
+import android.view.View;
+import android.view.WindowInsets;
+import android.view.WindowInsetsController;
+import android.webkit.WebChromeClient;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebSettings;
@@ -20,6 +25,7 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Button;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -29,18 +35,30 @@ import com.google.zxing.integration.android.IntentResult;
 public class MainActivity extends Activity {
     private static final String DEFECTO = "http://127.0.0.1:3880";
     private SharedPreferences prefs;
+    private static final String VERSION = "0.5.0";
     private WebView web;
+    private FrameLayout marco; // siempre es la vista raíz: la página o la bienvenida van adentro, respetando los bordes
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         prefs = getSharedPreferences("beedocs", MODE_PRIVATE);
         web = new WebView(this);
+        marco = new FrameLayout(this);
+        marco.setBackgroundColor(Color.rgb(0xf3, 0xf1, 0xea));
+        setContentView(marco);
+        respetarBordes(marco);
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+        s.setUserAgentString(s.getUserAgentString() + " BeeDocsApp/" + VERSION); // la página enseña "Cambiar servidor" solo aquí
+        web.setWebChromeClient(new WebChromeClient()); // sin esto prompt(), confirm() y alert() no salen
         web.setWebViewClient(new WebViewClient() {
-            @Override public void onPageStarted(WebView v, String u, Bitmap f) { setTitle("BeeDocs"); }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                if (!"beedocs".equals(r.getUrl().getScheme())) return false;
+                if ("servidor".equals(r.getUrl().getHost()) && r.hasGesture()) pedirServidor();
+                return true;
+            }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) {
                 if (r.isForMainFrame()) {
                     bienvenida("No encuentro tu computadora", "Revisa que esté prendida y que tu celular tenga internet. Si cambiaste de computadora, escanea otra vez.");
@@ -57,8 +75,14 @@ public class MainActivity extends Activity {
     }
 
     private void abrir(String u) {
-        setContentView(web, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        mostrar(web);
         web.loadUrl(u);
+    }
+
+    private void mostrar(View v) {
+        if (v.getParent() == marco && marco.getChildCount() == 1) return;
+        marco.removeAllViews();
+        marco.addView(v, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
     }
 
     private void bienvenida(String titulo, String texto) {
@@ -78,7 +102,7 @@ public class MainActivity extends Activity {
             r.setText("Reintentar"); r.setOnClickListener(v -> cargar());
             caja.addView(r);
         }
-        setContentView(caja);
+        mostrar(caja);
     }
 
     private void escanear() {
@@ -102,6 +126,31 @@ public class MainActivity extends Activity {
         web.post(() -> web.loadUrl(c));
     }
 
+    // Desde Android 15 la app se dibuja debajo de la barra de estado, la de gestos y el teclado.
+    // Este marco deja la página adentro de lo que sí se ve, para que nada salga cortado.
+    private void respetarBordes(FrameLayout marco) {
+        marco.setOnApplyWindowInsetsListener((v, in) -> {
+            if (Build.VERSION.SDK_INT >= 30) {
+                Insets b = in.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(b.left, b.top, b.right, b.bottom);
+                return WindowInsets.CONSUMED;
+            }
+            v.setPadding(in.getSystemWindowInsetLeft(), in.getSystemWindowInsetTop(), in.getSystemWindowInsetRight(), in.getSystemWindowInsetBottom());
+            return in.consumeSystemWindowInsets();
+        });
+        // Fondo claro: iconos oscuros en la barra de estado.
+        if (Build.VERSION.SDK_INT >= 30) {
+            int claro = WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS | WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            WindowInsetsController c = getWindow().getInsetsController();
+            if (c != null) c.setSystemBarsAppearance(claro, claro);
+        } else {
+            marco.setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR);
+        }
+        if (Build.VERSION.SDK_INT < 35) { getWindow().setStatusBarColor(Color.rgb(0xf3, 0xf1, 0xea)); }
+    }
+
+    // Con el tema sin barra de acción este menú solo sale en equipos con tecla de menú;
+    // lo mismo está en el diálogo del botón Atrás.
     @Override public boolean onCreateOptionsMenu(Menu m) {
         m.add(0, 1, 0, "Recargar");
         m.add(0, 3, 1, "Conectar computadora");
@@ -141,6 +190,10 @@ public class MainActivity extends Activity {
     }
 
     @Override public void onBackPressed() {
-        if (web.canGoBack()) web.goBack(); else super.onBackPressed();
+        if (web.canGoBack()) { web.goBack(); return; }
+        new AlertDialog.Builder(this).setTitle("BeeDocs")
+            .setItems(new String[] { "Recargar", "Conectar computadora", "Cambiar servidor", "Salir" }, (d, i) -> {
+                if (i == 0) cargar(); else if (i == 1) escanear(); else if (i == 2) pedirServidor(); else finish();
+            }).show();
     }
 }

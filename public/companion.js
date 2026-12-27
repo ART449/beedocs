@@ -40,8 +40,12 @@
   function acomodar() {
     const muelle = document.getElementById('beeDock');
     const visible = muelle && !muelle.closest('[hidden]');
-    if (visible && caja.parentElement !== muelle) { caja.classList.add('docked'); muelle.append(caja); }
-    else if (!visible && caja.parentElement !== document.body) { caja.classList.remove('docked'); document.body.append(caja); }
+    // En pantalla chica vive en la barra de abajo, sobre el botón IA: ahí no tapa nada.
+    const chica = window.BeeMovil?.es() ? document.getElementById('beeBarra') : null;
+    const destino = visible ? muelle : chica || document.body;
+    caja.classList.toggle('docked', Boolean(visible));
+    caja.classList.toggle('en-barra', !visible && Boolean(chica));
+    if (caja.parentElement !== destino) destino.append(caja);
   }
 
   // Lo que hace BeeDocs mueve a la mascota: llamadas que escriben o piensan.
@@ -75,6 +79,7 @@
 
   document.body.append(caja);
   new MutationObserver(acomodar).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
+  window.BeeMovil?.mq.addEventListener('change', acomodar);
   acomodar();
   set('waving');
 })();
