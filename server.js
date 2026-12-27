@@ -18,8 +18,9 @@ const { Agenda, ocurrencias, parsearCuando, aCuando } = require('./lib/agenda');
 const { completar: completarFijas, FIJAS, categoriaPorNombre } = require('./lib/propiedades');
 const { Laboratorio } = require('./lib/laboratorio');
 const { tomarCandado } = require('./lib/candado');
+const { Emparejador, direccionPublica } = require('./lib/emparejar');
 
-const VERSION = '0.4.0';
+const VERSION = '0.5.0';
 const RAIZ = __dirname;
 // Empaquetado (pkg): los assets viven en el snapshot (solo lectura) y los datos
 // van en "BeeDocs-datos" junto al ejecutable, que sí es escribible.
@@ -56,6 +57,7 @@ try {
 const almacen = new Almacen(path.join(DATOS, 'paginas'));
 const recibos = new Recibos(path.join(DATOS, 'recibos.jsonl'));
 const ia = new IA({ datos: DATOS, ollamaUrl: OLLAMA_URL, modeloOllama: MODELO });
+const emparejador = new Emparejador(path.join(DATOS, 'dispositivos.json'));
 let indice = crearIndice(almacen.listar());
 const reindexar = () => { indice = crearIndice(almacen.listar()); };
 
@@ -143,7 +145,7 @@ function autorizado(req) {
   if (!TOKEN) return true;
   const h = req.headers['authorization'] || '';
   const t = req.headers['x-beedocs-token'] || (h.startsWith('Bearer ') ? h.slice(7) : '');
-  return t === TOKEN;
+  return t === TOKEN || emparejador.valido(t);
 }
 
 function resumen(p) {
@@ -450,6 +452,31 @@ ruta('POST', /^\/api\/terminal\/([a-f0-9]{16})\/matar$/, (req, [id]) => {
   revisarTerminal(req);
   if (!terminal.matar(id)) throw Object.assign(new Error('no existe ese proceso'), { status: 404 });
   return { ok: true, id };
+}, true);
+
+// ---------- Emparejar dispositivos: el código del QR sirve una vez y se cambia por un token propio.
+ruta('POST', /^\/api\/emparejar$/, () => {
+  const url = direccionPublica({ publica: process.env.BEEDOCS_PUBLICA, hosts: [HOST, ...String(process.env.BEEDOCS_HOST_EXTRA || '').split(',').map(x => x.trim()).filter(Boolean)], puerto: PUERTO, esLocal });
+  if (!url) throw Object.assign(new Error('Este BeeDocs solo se abre en esta computadora. Para conectar un celular tiene que estar compartido en tu red.'), { status: 409 });
+  const { codigo, vence_s } = emparejador.crearCodigo();
+  return { codigo, vence_s, url: `${url}/#/emparejar/${codigo}` };
+}, true);
+
+ruta('POST', /^\/api\/emparejar\/usar$/, async req => {
+  const b = await leerCuerpo(req, 2000);
+  const d = emparejador.usar(b.codigo, b.nombre);
+  if (!d) throw Object.assign(new Error('Este código ya se usó o venció. Saca otro en tu computadora.'), { status: 410 });
+  recibos.emitir({ accion: 'emparejar', slug: null, quien: d.nombre, contenido: d.id, detalle: { id: d.id, nombre: d.nombre } });
+  return d;
+});
+
+ruta('GET', /^\/api\/dispositivos$/, () => ({ dispositivos: emparejador.listar() }), true);
+
+ruta('POST', /^\/api\/dispositivos\/([a-f0-9]{12})\/quitar$/, (req, [id]) => {
+  const d = emparejador.quitar(id);
+  if (!d) throw Object.assign(new Error('no existe ese dispositivo'), { status: 404 });
+  recibos.emitir({ accion: 'desemparejar', slug: null, quien: String(req.headers['x-beedocs-quien'] || 'anonimo'), contenido: id, detalle: d });
+  return d;
 }, true);
 
 // ---------- Laboratorio: herramientas registradas que se prueban y corren aquí mismo.

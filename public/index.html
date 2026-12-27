@@ -24,6 +24,7 @@
     <button data-vista="ia">🐝 Preguntar a la IA</button>
     <button data-vista="terminal">⌨ Terminal</button>
     <button data-vista="laboratorio">🧪 Laboratorio</button>
+    <button data-vista="celular">📱 Conectar celular</button>
   </nav>
   <div class="titulo-lista"><span>Páginas</span><button id="nueva" title="Nueva página">＋</button></div>
   <ul id="lista"></ul>
@@ -171,6 +172,15 @@
       </form>
     </div>
   </section>
+  <section id="vista-celular" hidden>
+    <h2>Conecta tu celular</h2>
+    <p>Abre BeeDocs en tu celular, toca <b>Escanear código</b> y apunta aquí.</p>
+    <div id="cel-qr" class="cel-qr" aria-live="polite"></div>
+    <p id="cel-estado" class="nota"></p>
+    <button type="button" id="cel-otro" class="secundario" hidden>Sacar otro código</button>
+    <h3>Dispositivos conectados</h3>
+    <ul id="cel-lista" class="cel-lista"></ul>
+  </section>
   <section id="vista-laboratorio" hidden>
     <h1>🧪 Laboratorio</h1>
     <p class="nota">Aquí se prueba todo lo que construimos. Cada herramienta es una carpeta con un <code>herramienta.json</code>: las de BeeDocs en <code>herramientas/</code> y las tuyas en <code>datos/herramientas/</code>. Manual en la página <a href="#/p/laboratorio">Laboratorio</a> y en MANUAL.md.</p>
@@ -226,6 +236,7 @@
 <script src="/terminal-vista.js"></script>
 <script src="/dialogos.js"></script>
 <script src="/movil.js"></script>
+<script src="/qr.js"></script>
 <script src="/app.js"></script>
 <script src="/companion.js"></script>
 </body>

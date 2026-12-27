@@ -439,7 +439,7 @@
   // ---------- Vistas
   function mostrar(v) {
     cerrarMenu();
-    ['pagina', 'tabla', 'grafo', 'recibos', 'ia', 'terminal', 'agenda', 'laboratorio'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
+    ['pagina', 'tabla', 'grafo', 'recibos', 'ia', 'terminal', 'agenda', 'laboratorio', 'celular'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
   }
   document.querySelector('.vistas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/' + b.dataset.vista; });
 
@@ -951,6 +951,49 @@
     } catch (err) { $('#lab-form-estado').innerHTML = `<span class="error">${esc(err.message)}</span>`; }
   });
 
+  // ---------- Conectar celular (QR de un solo uso)
+  let celReloj = null;
+  async function vistaCelular() {
+    mostrar('celular'); clearInterval(celReloj); $('#cel-otro').hidden = true; $('#cel-qr').innerHTML = ''; $('#cel-estado').textContent = 'Preparando el código…';
+    let c;
+    try { c = await api('POST', '/api/emparejar'); } catch (e) { $('#cel-estado').innerHTML = `<span class="error">${esc(e.message)}</span>`; return; }
+    $('#cel-qr').innerHTML = BeeQR.svg(c.url);
+    const vence = Date.now() + c.vence_s * 1000, antes = await pintarDispositivos();
+    const acaba = t => { clearInterval(celReloj); $('#cel-qr').innerHTML = ''; $('#cel-estado').textContent = t; $('#cel-otro').hidden = false; };
+    celReloj = setInterval(async () => {
+      if (location.hash !== '#/celular') return clearInterval(celReloj);
+      const s = Math.round((vence - Date.now()) / 1000);
+      if (s <= 0) return acaba('El código venció.');
+      $('#cel-estado').textContent = `El código sirve una vez y vence en ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}.`;
+      if (s % 3) return;
+      const hay = await pintarDispositivos().catch(() => antes), nuevo = hay.find(d => !antes.some(a => a.id === d.id));
+      if (nuevo) acaba(`✅ Listo: ${nuevo.nombre} ya está conectado.`);
+    }, 1000);
+  }
+  async function pintarDispositivos() {
+    const { dispositivos } = await api('GET', '/api/dispositivos');
+    $('#cel-lista').innerHTML = dispositivos.map(d => `<li>${esc(d.nombre)} <small>${esc(d.creado.slice(0, 10))}</small> <button type="button" class="secundario" data-quitar="${esc(d.id)}">Quitar</button></li>`).join('') || '<li class="nota">Todavía no hay ninguno.</li>';
+    return dispositivos;
+  }
+  $('#cel-otro').addEventListener('click', vistaCelular);
+  $('#cel-lista').addEventListener('click', async e => {
+    const b = e.target.closest('[data-quitar]'); if (!b) return;
+    b.disabled = true;
+    try { await api('POST', `/api/dispositivos/${b.dataset.quitar}/quitar`); await pintarDispositivos(); } catch (err) { $('#cel-estado').textContent = err.message; }
+  });
+  function nombreDispositivo() {
+    const u = navigator.userAgent, m = u.match(/Android [^;)]*; ([^;)]+)/);
+    if (m && m[1].trim() !== 'K') return m[1].replace(/ Build\/.*/, '').trim();
+    return /Android/.test(u) ? 'Android' : /iPhone/.test(u) ? 'iPhone' : /iPad/.test(u) ? 'iPad' : /Windows/.test(u) ? 'Computadora Windows' : /Mac/.test(u) ? 'Mac' : 'Computadora';
+  }
+  // El código llega en el # de la dirección, así que no viaja al servidor hasta que se canjea.
+  async function emparejar(codigo, sigue) {
+    const d = await api('POST', '/api/emparejar/usar', { codigo, nombre: nombreDispositivo() });
+    token = d.token; try { localStorage.setItem(TOKEN_KEY, token); } catch { /* sin almacenamiento */ }
+    history.replaceState(null, '', sigue === 'celular' ? '#/celular' : '#/');
+    return rutear();
+  }
+
   // ---------- Rutas
   async function rutear() {
     const h = location.hash;
@@ -963,6 +1006,8 @@
       if (h === '#/terminal') return await vistaTerminal();
       if (h === '#/agenda') return await vistaAgenda();
       if (h === '#/laboratorio') return await vistaLaboratorio();
+      if (h === '#/celular') return await vistaCelular();
+      if (h.startsWith('#/emparejar/')) { const [, , codigo, sigue] = h.split('/'); return await emparejar(codigo, sigue); }
       const lista = await cargarLista();
       if (lista[0]) location.hash = '#/p/' + (lista.find(p => p.slug === 'inicio') || lista[0]).slug;
     } catch (e) {

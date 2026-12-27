@@ -11,6 +11,16 @@
 - La app de Android trae su código listo, sin APK armada: quita la barra de título que
   tapaba los encabezados.
 
+# BeeDocs 0.5.0
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- Conectar celular con QR: en la computadora abre `conectar-celular.bat` (o "📱 Conectar celular"),
+  en la app toca "Escanear código" y listo. Nadie teclea direcciones ni tokens.
+- El código sirve una vez y vence en 5 minutos. Cada dispositivo recibe su propio token y se quita
+  por separado; en disco solo quedan huellas (`datos/dispositivos.json`).
+- La dirección del QR sale de `BEEDOCS_PUBLICA`, o de la IP donde escucha BeeDocs.
+- App Android 0.5.0: bienvenida con lector de QR.
+
 # BeeDocs 0.4.0 · candidato
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 
