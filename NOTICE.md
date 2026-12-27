@@ -17,4 +17,6 @@ BeeDocs se armó con piezas que ya existían en repos propios de ART449. No se t
 | Hosting del repo | GitBee (Gitea en Necua) | Destino de respaldo previsto |
 | IA local | Ollama + Arturo Nexus | Ollama hecho; Arturo Nexus siguiente paso |
 
+La app Android usa [zxing-android-embedded](https://github.com/journeyapps/zxing-android-embedded) y ZXing (Apache-2.0) para leer el QR.
+
 Licencia de BeeDocs: PolyForm Noncommercial 1.0.0 (ver [LICENSE](LICENSE)).
