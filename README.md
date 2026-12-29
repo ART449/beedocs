@@ -67,7 +67,7 @@ Armar tú mismo: `empaque/construir.sh escritorio` (usa `npx @yao-pkg/pkg` solo 
 | `BEEDOCS_DATOS` | `./datos` | Carpeta de datos |
 | `BEEDOCS_TOKEN` | vacío | Si lo pones, escribir pide token. **Obligatorio** si escuchas fuera de la máquina |
 | `BEEDOCS_HOST_EXTRA` | vacío | Direcciones extra, separadas por coma (ej. `127.0.0.1` junto a Tailscale) |
-| `BEEDOCS_SIN_TOKEN` | apagado | `1` deja arrancar abierto a la red sin token (bajo tu riesgo) |
+| `BEEDOCS_SIN_TOKEN` | apagado | Compartido en la red y sin token, BeeDocs entra por QR. `1` lo deja abierto a quien llegue (bajo tu riesgo) |
 | `BEEDOCS_DUENO` | vacío | Dueño de las páginas (si no, `datos/config.json` desde la vista tabla) |
 | `BEEDOCS_COMPLETAR` | prendido | `0` no completa propiedades al arrancar |
 | `BEEDOCS_PAQUETE` | vacío | `colmena` siembra también `paginas-colmena/` |
