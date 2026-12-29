@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "bzz": {
+    "BZZ": "Despertar la Colmena.",
+    "bzZzZzZZ": "Quiet: todos los agentes pausan ('déjenme respirar')."
+  },
+  "mando": {
+    "GO": "Orden de ejecutar lo propuesto. Con GO se ejecuta directo, sin menú de opciones."
+  },
+  "octal": {},
+  "terminos": {
+    "trilineal": "Formato de reporte: BASE (hechos) / CENTRO (análisis con recibos) / ACCION / VEREDICTO (🔴🟡🟢).",
+    "semaforo": "verde = estable, amarillo = en prueba o sin verificar, rojo = falla (se conserva desactivada)."
+  },
+  "_nota": "Agrega aquí los Octanums y el resto del diccionario. Los comandos Bzz los define Art."
+}

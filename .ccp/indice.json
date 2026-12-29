@@ -1,0 +1,157 @@
+{
+  "version": 1,
+  "entradas": [
+    {
+      "id": "server.js",
+      "ruta": "server.js",
+      "tipo": "archivo",
+      "que_es": "Servidor: rutas del API, permisos y recibos",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "845bfe74a1e8717169561d28a730068b31ba9837f4657ed5d69ab1e2ae6d08e0",
+      "bytes": 41785
+    },
+    {
+      "id": "lib/permiso.js",
+      "ruta": "lib/permiso.js",
+      "tipo": "archivo",
+      "que_es": "Quién puede escribir: local, token, qr o abierto",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "165db6deba5b7f845493398bd50ae5bf433a01a3dfcc1c283d2280cd4b4a3301",
+      "bytes": 1712
+    },
+    {
+      "id": "lib/emparejar.js",
+      "ruta": "lib/emparejar.js",
+      "tipo": "archivo",
+      "que_es": "Conectar dispositivos por QR: código de un uso por token propio",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "47e827edfb0acf17a727cda41b434df85ce8f38c7c2764d55ffcb5b010c7dd9b",
+      "bytes": 3313
+    },
+    {
+      "id": "lib/genealogia.js",
+      "ruta": "lib/genealogia.js",
+      "tipo": "archivo",
+      "que_es": "Árbol de tiempo: qué nació primero y de qué salió",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "f23bc9a527ab625b4da2f483f9faed35a7eeefc4526f552ac3c29866096ef9cd",
+      "bytes": 7120
+    },
+    {
+      "id": "lib/terminal.js",
+      "ruta": "lib/terminal.js",
+      "tipo": "archivo",
+      "que_es": "Terminal y su candado",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "ee2696d1f83a94b08adc777c07cc4fc2fdc87de994a0f3b62200556b93d1749d",
+      "bytes": 5625
+    },
+    {
+      "id": "public/app.js",
+      "ruta": "public/app.js",
+      "tipo": "archivo",
+      "que_es": "Pantalla principal: vistas, editor y llamadas al API",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "84fb202f08b93b46be59c53cd04f7a5626578219e98b02df7cf1bf5201aa4ace",
+      "bytes": 65463
+    },
+    {
+      "id": "public/abeja-chat.js",
+      "ruta": "public/abeja-chat.js",
+      "tipo": "archivo",
+      "que_es": "La abeja como chat flotante de la Colmena",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "9ddc6c5540ed7f6310e7bde769384e05223986a79df7e44764096df965fedaf7",
+      "bytes": 6361
+    },
+    {
+      "id": "public/arbol.js",
+      "ruta": "public/arbol.js",
+      "tipo": "archivo",
+      "que_es": "Vista del Árbol de tiempo",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "da9db2628ddc919de46f9ac51e26781cbcd74fe0d474c3c4ea6d0587e721ef57",
+      "bytes": 11277
+    },
+    {
+      "id": "mcp.js",
+      "ruta": "mcp.js",
+      "tipo": "archivo",
+      "que_es": "MCP de BeeDocs para que las sillas lean y escriban páginas",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "2e4d42c03390d85be040fa7df65a5b31b270568206f18ad77812bbbca221afd8",
+      "bytes": 13415
+    },
+    {
+      "id": "MANUAL.md",
+      "ruta": "MANUAL.md",
+      "tipo": "archivo",
+      "que_es": "Manual de uso",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "9e7d084a96deadab2606c855549fbbabdcb7e0c23ed59a6b997febad77596283",
+      "bytes": 21117
+    },
+    {
+      "id": "CAMBIOS.md",
+      "ruta": "CAMBIOS.md",
+      "tipo": "archivo",
+      "que_es": "Bitácora de cambios",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:09:32+00:00",
+      "sha256": "b55af3966fbf526a5bd07acddc377a7cd8e192ce4c02fc1aa10cc1298811a546",
+      "bytes": 4661
+    },
+    {
+      "id": "AGENTS.md",
+      "ruta": "AGENTS.md",
+      "tipo": "archivo",
+      "que_es": "Reglas para agentes que tocan este repo",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:09:32+00:00",
+      "sha256": "5218372dfffde04e886db96efa60983b6f92b75ccbd99c9312ddc2de60316766",
+      "bytes": 4854
+    },
+    {
+      "id": "tests",
+      "ruta": "tests",
+      "tipo": "carpeta",
+      "que_es": "Pruebas: npm test",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00"
+    },
+    {
+      "id": "instalar.sh",
+      "ruta": "instalar.sh",
+      "tipo": "archivo",
+      "que_es": "Instalador en Linux y Mac",
+      "semaforo": "verde",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-29T11:07:56+00:00",
+      "sha256": "09ee785e7699e733fd555a9d3bcee5cd7a7698a80237627e922ee1a0cae0e17b",
+      "bytes": 1348
+    }
+  ]
+}

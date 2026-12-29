@@ -1,3 +1,11 @@
+# Sin publicar · CCP prendido en este repo
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- El repo ya trae su CCP en `.ccp/`: el mapa de dónde está cada cosa, con huella, para que
+  cualquier silla arranque alineada y audite en vez de suponer. `AGENTS.md` lo engancha.
+- `node ccp.js verificar` da un recibo por entrada; `node ccp.js actualizar` pone al día la
+  huella de lo que cambiaste. Mismo formato que el MCP de CCP.
+
 # Sin publicar · la abeja es el chat flotante
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 

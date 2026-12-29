@@ -1,0 +1,14 @@
+{
+  "ccp_version": 1,
+  "proyecto": "BeeDocs",
+  "dueno": "iArtLabs",
+  "creado": "2026-12-29T11:07:56+00:00",
+  "actualizado": "2026-12-29T11:07:56+00:00",
+  "creado_por": "CLAUDE",
+  "archivos": {
+    "manifiesto": "ccp.json",
+    "indice": "indice.json",
+    "diccionario": "diccionario.json",
+    "convencion": "convencion.json"
+  }
+}

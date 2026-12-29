@@ -46,3 +46,16 @@ Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibo
 - `paginas/` — páginas de ejemplo que se siembran la primera vez. Genéricas: nada personal de nadie.
 - `paginas-colmena/` — páginas de La Colmena; solo se siembran con `BEEDOCS_PAQUETE=colmena`.
 - `herramientas/` — herramientas de ejemplo del laboratorio (genéricas). Las de cada quien van en `datos/herramientas/`.
+
+<!-- CCP:INICIO -->
+## CCP — contexto compartido de BeeDocs
+
+Antes de trabajar, carga el CCP de `.ccp/` (herramienta MCP `ccp_cargar`).
+- El índice dice DÓNDE está cada cosa; verifícalo (`ccp_verificar_indice`) antes de creerle al agente anterior.
+- Usa el diccionario compartido (Bzz, octal, términos).
+- Guarda archivos según la convención semáforo; los fallos van desactivados a la carpeta roja.
+- Registra lo que hagas en el índice (`ccp_registrar`).
+- Si falta el CCP, dilo de frente: "No tengo el CCP de este proyecto. ¿Lo cargo de otra máquina, lo creo ahora, o trabajo con lo que intuya (y te digo qué supuse)?"
+<!-- CCP:FIN -->
+
+Sin el MCP a la mano: `node ccp.js verificar` da el recibo del índice y `node ccp.js actualizar` pone al día la huella de lo que cambiaste. `npm test` falla si el índice quedó viejo, para que el mapa nunca diga algo que ya no es cierto.
