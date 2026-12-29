@@ -1,3 +1,15 @@
+# Sin publicar · árbol de tiempo
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- **🌳 Árbol de tiempo** (desde ◎ Grafo): el mismo mapa acomodado como árbol genealógico. El tiempo
+  corre de izquierda a derecha y cada página cuelga de la que le dio origen.
+- Arriba dice, en palabras, qué fue lo primero que nació y cuánto tiempo llevas construyendo.
+- El origen lo dices tú con la propiedad `viene_de`. Si no, se hereda de la mudanza (`notion_padre`)
+  o se sugiere con los enlaces, y sale marcado. Nace el día más viejo entre `creado` y las
+  propiedades `fecha*`; las fechas que salen del archivo van marcadas como aproximadas.
+- Ramas que se abren y cierran, páginas sueltas aparte, y funciona en el celular. Solo lectura: no
+  deja recibo. `GET /api/genealogia`. Detalle en MANUAL.md, sección 24.
+
 # Sin publicar · grafo vivo y celular
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 

@@ -7,6 +7,7 @@
 <link rel="stylesheet" href="/estilo.css">
 <link rel="stylesheet" href="/companion.css">
 <link rel="stylesheet" href="/grafo-canvas.css">
+<link rel="stylesheet" href="/arbol.css">
 <link rel="stylesheet" href="/terminal-vista.css">
 <link rel="stylesheet" href="/movil.css">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ctext y=%22.9em%22 font-size=%2290%22%3E🐝%3C/text%3E%3C/svg%3E">
@@ -71,6 +72,7 @@
           <button type="button" id="grafo-ajustar">Ver todo</button>
           <button type="button" id="grafo-abrir" disabled>Abrir página</button>
           <button type="button" id="grafo-pantalla" aria-pressed="false">Pantalla completa</button>
+          <button type="button" id="grafo-ver-arbol">🌳 Árbol de tiempo</button>
         </div>
       </div>
       <ul id="grafo-resultados" aria-label="Resultados de búsqueda" hidden></ul>
@@ -78,6 +80,21 @@
     </div>
     <ul id="grafo-leyenda" aria-label="Color por categoría"></ul>
     <p class="grafo-oculto" id="grafo-ayuda">Las líneas son enlaces reales y el color es la categoría. Arrastra una página para mover su racimo, arrastra el fondo para desplazarte y usa la rueda o pellizca para acercar. Selecciona una página y pulsa Abrir; en computadora también puedes hacer doble clic.</p>
+  </section>
+
+  <section id="vista-arbol" hidden>
+    <div class="arbol-cabeza">
+      <h1>🌳 Árbol de tiempo</h1>
+      <div class="arbol-botones" role="group" aria-label="Controles del árbol">
+        <button type="button" id="arbol-abrir-todo" class="secundario">Abrir todo</button>
+        <button type="button" id="arbol-cerrar-todo" class="secundario">Cerrar todo</button>
+        <button type="button" id="arbol-ver-red" class="secundario">◎ Ver como red</button>
+      </div>
+    </div>
+    <p id="arbol-resumen" role="status"></p>
+    <div id="arbol-lienzo" tabindex="0" aria-label="Árbol de tiempo: el tiempo corre de izquierda a derecha y cada página cuelga de la que le dio origen"></div>
+    <p class="nota arbol-leyenda"><i></i>origen que tú dijiste (propiedad <code>viene_de</code>)<i class="heredado"></i>heredado de la mudanza<i class="sugerido"></i>sugerido por los enlaces · ≈ fecha aproximada</p>
+    <ul id="arbol-avisos" hidden></ul>
   </section>
 
   <section id="vista-recibos" hidden>
@@ -233,6 +250,7 @@
 <script src="/bloques.js"></script>
 <script src="/widgets.js"></script>
 <script src="/grafo-canvas.js"></script>
+<script src="/arbol.js"></script>
 <script src="/terminal-vista.js"></script>
 <script src="/dialogos.js"></script>
 <script src="/movil.js"></script>

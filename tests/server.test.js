@@ -121,6 +121,23 @@ test('GET /api/grafo trae aristas solo a páginas existentes', async () => {
   assert.ok(!r.json.aristas.some(a => a.a === 'no-existe-nunca'));
 });
 
+test('GET /api/genealogia: el origen dicho manda, lo demás se sugiere y no deja recibo', async () => {
+  const antes = (await api('GET', '/api/recibos')).json.length;
+  await api('POST', '/api/paginas', { titulo: 'Tronco Arbol', cuerpo: 'raíz' });
+  await api('POST', '/api/paginas', { titulo: 'Rama Arbol', cuerpo: 'x', viene_de: '[[tronco-arbol]]' });
+  const creadas = (await api('GET', '/api/recibos')).json.length;
+  const r = await api('GET', '/api/genealogia');
+  assert.equal(r.status, 200);
+  const rama = r.json.nodos.find(n => n.id === 'rama-arbol');
+  assert.equal(rama.padre, 'tronco-arbol');
+  assert.equal(rama.sugerido, false);
+  assert.match(rama.nacio, /^\d{4}-\d{2}-\d{2}$/);
+  assert.ok(r.json.nodos.find(n => n.id === 'tronco-arbol').hijos.includes('rama-arbol'));
+  assert.equal(r.json.resumen.paginas, r.json.nodos.length);
+  assert.ok(creadas > antes);
+  assert.equal((await api('GET', '/api/recibos')).json.length, creadas);
+});
+
 test('DELETE borra y luego 404', async () => {
   const r = await api('DELETE', '/api/paginas/zanahoria');
   assert.equal(r.status, 200);
