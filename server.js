@@ -178,15 +178,22 @@ async function avisarInbeebox(texto) {
   }
 }
 
-async function preguntarIA(pregunta) {
-  const hits = buscar(indice, pregunta, 4);
-  const contexto = hits.map(h => {
+// abierta = slug de la página que la persona tiene en pantalla (la abeja flotante lo manda):
+// va primero y completa, para que «esta página» o «aquí» signifiquen algo.
+const esSlug = x => typeof x === 'string' && /^[a-z0-9-]{1,200}$/.test(x);
+async function preguntarIA(pregunta, abierta) {
+  const vista = esSlug(abierta) ? almacen.leer(abierta) : null;
+  const hits = buscar(indice, pregunta, 4).filter(h => !vista || h.slug !== vista.slug);
+  const trozos = hits.map(h => {
     const p = almacen.leer(h.slug);
     return `### ${p.titulo} (/${p.slug})\n${String(p.cuerpo).slice(0, 2500)}`;
-  }).join('\n\n');
-  const sistema = 'Eres la IA de BeeDocs (iArtLabs). Contestas en español, directo, usando SOLO las páginas que te paso. Si no está en las páginas, dilo. Cita las páginas como [[slug]].';
+  });
+  if (vista) trozos.unshift(`### PÁGINA ABIERTA: ${vista.titulo} (/${vista.slug})\n${String(vista.cuerpo).slice(0, 6000)}`);
+  const contexto = trozos.join('\n\n');
+  const sistema = 'Eres la IA de BeeDocs (iArtLabs). Contestas en español, directo, usando SOLO las páginas que te paso. Si no está en las páginas, dilo. Cita las páginas como [[slug]].'
+    + (vista ? ' La PÁGINA ABIERTA es la que la persona está viendo ahora: «esta página», «aquí» o «esto» se refieren a ella.' : '');
   const r = await ia.chat({ sistema, mensajes: [{ role: 'user', content: `Páginas:\n${contexto || '(ninguna coincide)'}\n\nPregunta: ${pregunta}` }] });
-  return { respuesta: r.texto, proveedor: r.proveedor, modelo: r.modelo, nube: ia.esNube(r), fuentes: hits.map(h => h.slug) };
+  return { respuesta: r.texto, proveedor: r.proveedor, modelo: r.modelo, nube: ia.esNube(r), fuentes: [...(vista ? [vista.slug] : []), ...hits.map(h => h.slug)], pagina: vista ? vista.slug : null };
 }
 
 // ---------- INBEEBOX (bus de la Colmena)
@@ -404,10 +411,25 @@ ruta('POST', /^\/api\/preguntar$/, async req => {
   const b = await leerCuerpo(req, 20000);
   if (!b.pregunta || typeof b.pregunta !== 'string') throw Object.assign(new Error('falta la pregunta'), { status: 400 });
   try {
-    return await preguntarIA(b.pregunta.slice(0, 2000));
+    return await preguntarIA(b.pregunta.slice(0, 2000), b.pagina);
   } catch (e) {
     throw Object.assign(new Error(e.message), { status: e.status || 503 });
   }
+}, true);
+
+// ---------- La abeja le habla a la Colmena: un mensaje al canal de INBEEBOX, con recibo.
+ruta('POST', /^\/api\/colmena\/mensaje$/, async req => {
+  const b = await leerCuerpo(req, 20000);
+  const texto = typeof b.texto === 'string' ? b.texto.trim() : '';
+  if (!texto) throw Object.assign(new Error('falta el mensaje'), { status: 400 });
+  if (!INBEEBOX_URL) throw Object.assign(new Error('INBEEBOX no está conectado. Arranca BeeDocs con INBEEBOX_URL para hablarle a la Colmena.'), { status: 409 });
+  const slug = esSlug(b.pagina) && almacen.leer(b.pagina) ? b.pagina : null;
+  const quien = String(req.headers['x-beedocs-quien'] || 'anonimo');
+  const cuerpo = texto.slice(0, 4000) + (slug ? `\n(desde BeeDocs, viendo [[${slug}]])` : '');
+  const r = await avisarInbeebox(cuerpo);
+  if (!r.enviado) throw Object.assign(new Error(`INBEEBOX no recibió el mensaje (${r.motivo || 'estado ' + r.status})`), { status: 502 });
+  recibos.emitir({ accion: 'colmena-mensaje', slug, quien, contenido: cuerpo, detalle: { canal: INBEEBOX_CANAL } });
+  return { enviado: true, canal: INBEEBOX_CANAL };
 }, true);
 
 // ---------- IA: configuración (la llave nunca sale)
