@@ -79,6 +79,8 @@ test('probar: corre la prueba de verdad, deja recibo y distingue si la probó su
   assert.equal(otra.independiente, true);
   assert.deepEqual(estadoPruebas(d)[0], { id: 'a.js', estado: 'probada', quien: 'REVISORA' });
   assert.equal(probar(d, { quien: 'anonimo', registrar: false })[0].independiente, false, 'sin nombre no cuenta como otra silla');
+  assert.equal(probar(d, { quien: ' autora ', registrar: false })[0].independiente, false, 'cambiar mayúsculas no la vuelve otra silla');
+  assert.equal(probar(d, { quien: 'revisora', registrar: false })[0].quien, 'REVISORA');
 
   const libro = leerRecibos(d);
   assert.deepEqual(libro.map(r => [r.n, r.quien]), [[1, 'AUTORA'], [2, 'REVISORA']], 'en seco no escribe');
