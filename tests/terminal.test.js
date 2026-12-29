@@ -134,23 +134,25 @@ test('host no local sin token: desde la misma máquina SÍ corre; desde otra, el
   assert.match(candado({ activa: false, host: '127.0.0.1', token: 'tk', remoto: '127.0.0.1' }), /APAGADA.*arrancar-terminal/);
 });
 
-test('BeeDocs no arranca escuchando fuera de la máquina sin token (BEEDOCS_SIN_TOKEN=1 lo salta)', async () => {
+test('compartido sin token ya arranca: entra por QR; con BEEDOCS_SIN_TOKEN=1 queda abierto', async () => {
   const correr = env => new Promise(ok => {
-    const limpio = { ...process.env }; delete limpio.BEEDOCS_TOKEN; delete limpio.BEEDOCS_HOST_EXTRA;
+    const limpio = { ...process.env }; delete limpio.BEEDOCS_TOKEN; delete limpio.BEEDOCS_HOST_EXTRA; delete limpio.BEEDOCS_SIN_TOKEN;
     const h = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...limpio, BEEDOCS_DATOS: fs.mkdtempSync(path.join(os.tmpdir(), 'beedocs-tk-')), BEEDOCS_PUERTO: '0', ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '';
-    h.stdout.on('data', d => { out += d; if (/BeeDocs .* en http/.test(out)) { h.kill(); } });
+    h.stdout.on('data', d => { out += d; if (/quién escribe: .*\n/.test(out)) { h.kill(); } });
     h.stderr.on('data', d => { out += d; });
     h.on('exit', codigo => ok({ codigo, out }));
   });
   const a = await correr({ BEEDOCS_HOST: '0.0.0.0' });
-  assert.equal(a.codigo, 1); assert.match(a.out, /no arranca.*BEEDOCS_TOKEN/s);
+  assert.notEqual(a.codigo, 1); assert.match(a.out, /quién escribe: por QR/);
   const c = await correr({ BEEDOCS_HOST: '127.0.0.1', BEEDOCS_HOST_EXTRA: '0.0.0.0' });
-  assert.equal(c.codigo, 1, 'el EXTRA abierto también cuenta');
+  assert.match(c.out, /quién escribe: por QR/, 'el EXTRA abierto también cuenta');
   const d = await correr({ BEEDOCS_HOST: '127.0.0.1' });
-  assert.notEqual(d.codigo, 1); assert.match(d.out, /BeeDocs .* en http/);
+  assert.match(d.out, /quién escribe: solo esta computadora/);
   const e = await correr({ BEEDOCS_HOST: '0.0.0.0', BEEDOCS_SIN_TOKEN: '1' });
-  assert.notEqual(e.codigo, 1); assert.match(e.out, /BeeDocs .* en http/);
+  assert.match(e.out, /quién escribe: ABIERTO/);
+  const f = await correr({ BEEDOCS_HOST: '0.0.0.0', BEEDOCS_TOKEN: 'un-token' });
+  assert.match(f.out, /quién escribe: con token/);
 });
 
 test('host no local CON token: sin token 401, con token corre', async () => {

@@ -15,6 +15,8 @@
       body: cuerpo ? JSON.stringify(cuerpo) : undefined,
     });
     const j = await r.json().catch(() => ({}));
+    // Compartido sin token: aquí no hay token que pedir, este dispositivo se conecta con el QR.
+    if (r.status === 401 && j.acceso === 'qr') throw Object.assign(new Error(j.error), { status: 401 });
     if (r.status === 401) {
       const t = await pedirToken(Boolean(token));
       if (t) { token = t; try { localStorage.setItem(TOKEN_KEY, t); } catch { /* ok */ } return api(metodo, ruta, cuerpo); }

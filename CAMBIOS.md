@@ -1,3 +1,14 @@
+# Sin publicar · entrar por QR, sin token
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- Compartido en tu red y sin `BEEDOCS_TOKEN`, BeeDocs ya arranca. Antes se negaba, y había que
+  inventar un token a mano aunque el QR ya conectara los dispositivos.
+- Desde la computadora donde corre se escribe directo. Los demás dispositivos leen, y para
+  escribir se conectan una vez con el QR de «Conectar celular», que solo se saca desde esa computadora.
+- Con `BEEDOCS_TOKEN` nada cambia. `BEEDOCS_SIN_TOKEN=1` sigue dejándolo abierto a quien llegue.
+- La terminal desde otra máquina sigue pidiendo token.
+- Al arrancar dice el modo en la línea `quién escribe:`; `/api/salud` lo trae en `acceso`.
+
 # Sin publicar · árbol de tiempo
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 

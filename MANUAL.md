@@ -102,7 +102,15 @@ BEEDOCS_TOKEN=mi-token ./arrancar.sh
 
 En Windows: `set BEEDOCS_TOKEN=mi-token` antes de `arrancar.bat`. El navegador te lo pide al guardar.
 
-**Si BeeDocs escucha fuera de tu máquina** (`BEEDOCS_HOST` o `BEEDOCS_HOST_EXTRA` que no sea `127.0.0.1`/`localhost`, por ejemplo `0.0.0.0` o tu IP de Tailscale), **no arranca sin `BEEDOCS_TOKEN`**. Si de verdad lo quieres abierto (red de laboratorio aislada), `BEEDOCS_SIN_TOKEN=1` lo salta bajo tu riesgo.
+**Si BeeDocs escucha fuera de tu máquina** (`BEEDOCS_HOST` o `BEEDOCS_HOST_EXTRA` que no sea `127.0.0.1`/`localhost`, por ejemplo `0.0.0.0` o tu IP de Tailscale), **ya no hace falta token: se entra por QR**.
+
+- Desde la computadora donde corre BeeDocs escribes directo, sin que te pida nada.
+- Cualquier otro dispositivo (celular, otra compu) puede leer, pero para escribir se conecta una vez: en la computadora abre **Conectar celular** y escanea el código. El código solo se saca desde esa computadora.
+- Si pones `BEEDOCS_TOKEN`, todo sigue como antes: escribe quien traiga el token o un dispositivo conectado por QR.
+- Si de verdad lo quieres abierto a quien llegue (red de laboratorio aislada), `BEEDOCS_SIN_TOKEN=1`, bajo tu riesgo.
+- La terminal no cambia: desde otra máquina sigue pidiendo `BEEDOCS_TOKEN`.
+
+Al arrancar, BeeDocs dice en qué modo quedó en la línea `quién escribe:`. Si lo pones detrás de un proxy (por ejemplo `tailscale serve`), las peticiones que el proxy reenvía cuentan como de fuera.
 
 Para escuchar en Tailscale y además local en la misma máquina: `BEEDOCS_HOST=<tu IP de Tailscale>` y `BEEDOCS_HOST_EXTRA=127.0.0.1`.
 

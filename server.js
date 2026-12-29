@@ -19,6 +19,7 @@ const { completar: completarFijas, FIJAS, categoriaPorNombre } = require('./lib/
 const { Laboratorio } = require('./lib/laboratorio');
 const { tomarCandado } = require('./lib/candado');
 const { Emparejador, direccionPublica } = require('./lib/emparejar');
+const { vieneDeAqui, modoDeAcceso, puedeEscribir, AVISO_401 } = require('./lib/permiso');
 const { genealogia } = require('./lib/genealogia');
 
 const VERSION = '0.5.0';
@@ -142,12 +143,16 @@ function leerCuerpo(req, max = 2 * 1024 * 1024) {
   });
 }
 
+// Dónde escucha BeeDocs y, según eso, quién puede escribir (lib/permiso.js).
+const HOSTS = [HOST, ...String(process.env.BEEDOCS_HOST_EXTRA || '').split(',').map(x => x.trim()).filter(Boolean)];
+const ACCESO = modoDeAcceso({ token: TOKEN, hosts: HOSTS, sinToken: process.env.BEEDOCS_SIN_TOKEN === '1' });
+
 function autorizado(req) {
-  if (!TOKEN) return true;
   const h = req.headers['authorization'] || '';
   const t = req.headers['x-beedocs-token'] || (h.startsWith('Bearer ') ? h.slice(7) : '');
-  return t === TOKEN || emparejador.valido(t);
+  return puedeEscribir({ modo: ACCESO, token: TOKEN, dado: t, emparejado: Boolean(t) && emparejador.valido(t), deAqui: vieneDeAqui(req) });
 }
+const sinPermiso = () => ({ error: AVISO_401[ACCESO] || AVISO_401.token, acceso: ACCESO });
 
 function resumen(p) {
   const { cuerpo, ...meta } = p;
@@ -286,7 +291,7 @@ const ruta = (metodo, patron, fn, escribe = false) => RUTAS.push({ metodo, patro
 
 ruta('GET', /^\/api\/salud$/, () => {
   const c = ia.config();
-  return { ok: true, version: VERSION, paginas: indice.n, recibos: recibos.verificar(), ia: { proveedor: c.proveedor, modelo: c.modelo, nube: ia.esNube(c), ollama: OLLAMA_URL }, inbeebox: Boolean(INBEEBOX_URL), agenda: { zona: ZONA, eventos: agenda.listar().length, avisos: agenda.avisos().length }, terminal: !candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN }), protegido: Boolean(TOKEN), dueno: duenoActual(), herramientas: laboratorio.listar().length };
+  return { ok: true, version: VERSION, acceso: ACCESO, paginas: indice.n, recibos: recibos.verificar(), ia: { proveedor: c.proveedor, modelo: c.modelo, nube: ia.esNube(c), ollama: OLLAMA_URL }, inbeebox: Boolean(INBEEBOX_URL), agenda: { zona: ZONA, eventos: agenda.listar().length, avisos: agenda.avisos().length }, terminal: !candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN }), protegido: Boolean(TOKEN), dueno: duenoActual(), herramientas: laboratorio.listar().length };
 });
 
 ruta('GET', /^\/api\/paginas$/, () => almacen.listar().map(resumen));
@@ -533,14 +538,14 @@ const servidor = http.createServer(async (req, res) => {
   try {
     const mt = req.method === 'GET' && url.pathname.match(/^\/api\/terminal\/([a-f0-9]{16})$/);
     if (mt) {
-      if (!autorizado(req)) return enviar(res, 401, { error: 'falta el token de BeeDocs' });
+      if (!autorizado(req)) return enviar(res, 401, sinPermiso());
       return streamTerminal(req, res, mt[1]);
     }
     if (url.pathname.startsWith('/api/')) {
       for (const r of RUTAS) {
         const m = r.metodo === req.method && url.pathname.match(r.patron);
         if (!m) continue;
-        if (r.escribe && !autorizado(req)) return enviar(res, 401, { error: 'falta el token de BeeDocs' });
+        if (r.escribe && !autorizado(req)) return enviar(res, 401, sinPermiso());
         const out = await r.fn(req, m.slice(1), url);
         return enviar(res, 200, out);
       }
@@ -640,25 +645,23 @@ function abrirNavegador(url) {
   try { spawn(cmd, args, { stdio: 'ignore', detached: true }).on('error', () => {}).unref(); } catch { /* sin navegador: no pasa nada */ }
 }
 
-// Fuera de la misma máquina nadie entra sin token: si BEEDOCS_HOST (o un EXTRA) no es local y
-// no hay BEEDOCS_TOKEN, BeeDocs no arranca. BEEDOCS_SIN_TOKEN=1 lo salta (bajo tu propio riesgo).
-function hostsSinToken() {
-  const todos = [HOST, ...String(process.env.BEEDOCS_HOST_EXTRA || '').split(',').map(x => x.trim()).filter(Boolean)];
-  return TOKEN || process.env.BEEDOCS_SIN_TOKEN === '1' ? [] : todos.filter(h => !esLocal(h));
-}
+// Compartido en la red y sin BEEDOCS_TOKEN ya no impide arrancar: se entra por QR. Desde esta
+// máquina se escribe directo; cualquier otro dispositivo se conecta antes en «Conectar celular».
+// BEEDOCS_SIN_TOKEN=1 lo deja abierto a quien llegue (bajo tu propio riesgo).
+const AVISO_ACCESO = {
+  local: 'solo esta computadora',
+  token: 'con token (BEEDOCS_TOKEN) o dispositivo conectado por QR',
+  qr: 'por QR: aquí escribes directo; los demás dispositivos se conectan en «Conectar celular»',
+  abierto: 'ABIERTO: cualquiera que llegue puede escribir (BEEDOCS_SIN_TOKEN=1)',
+};
 
 if (require.main === module) {
-  const abiertos = hostsSinToken();
-  if (abiertos.length) {
-    console.error(`✋ BeeDocs no arranca: escucharía en ${abiertos.join(', ')} (otras máquinas pueden entrar) y no hay BEEDOCS_TOKEN.`);
-    console.error('   Pon BEEDOCS_TOKEN=<algo largo y secreto> o deja BEEDOCS_HOST=127.0.0.1.');
-    process.exit(1);
-  }
   servidor.listen(PUERTO, HOST, () => {
     console.log(`🐝 BeeDocs ${VERSION} en http://${HOST}:${PUERTO}`);
     console.log(`   datos: ${DATOS}`);
     const c = ia.config();
     console.log(`   IA: ${c.proveedor} (${c.modelo || 'sin modelo'})${ia.esNube(c) ? ' · NUBE: tus páginas salen a Internet' : ' · local'} · INBEEBOX: ${INBEEBOX_URL || 'apagado'} · token: ${TOKEN ? 'sí' : 'no'}`);
+    console.log(`   quién escribe: ${AVISO_ACCESO[ACCESO]}`);
     const mt = candadoTerminal({ activa: TERMINAL_ACTIVA, host: HOST, token: TOKEN });
     console.log(`   terminal: ${mt ? 'apagada/bloqueada' : 'PRENDIDA'}`);
     if (EMPAQUETADO && process.env.BEEDOCS_NO_NAVEGADOR !== '1') abrirNavegador(`http://${HOST === '0.0.0.0' ? '127.0.0.1' : HOST}:${PUERTO}`);
@@ -672,4 +675,4 @@ if (require.main === module) {
   }
 }
 
-module.exports = { servidor, almacen, recibos, ia, terminal, agenda, laboratorio, completarPropiedades, hostsSinToken };
+module.exports = { servidor, almacen, recibos, ia, terminal, agenda, laboratorio, completarPropiedades, ACCESO };
