@@ -1,0 +1,17 @@
+{
+  "version": 1,
+  "carpetas": {
+    "verde": "verde",
+    "amarillo": "amarillo",
+    "rojo": "rojo"
+  },
+  "significado": {
+    "verde": "Lo que ya funciona y está verificado.",
+    "amarillo": "Lo que está en prueba o falta verificar.",
+    "rojo": "Fallos. Se conservan para aprender, pero desactivados para que no se ejecuten."
+  },
+  "rojo": {
+    "sufijo_desactivado": ".desactivado",
+    "sin_permiso_ejecucion": true
+  }
+}
