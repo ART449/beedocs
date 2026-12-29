@@ -441,7 +441,7 @@
   // ---------- Vistas
   function mostrar(v) {
     cerrarMenu();
-    ['pagina', 'tabla', 'grafo', 'recibos', 'ia', 'terminal', 'agenda', 'laboratorio', 'celular'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
+    ['pagina', 'tabla', 'grafo', 'arbol', 'recibos', 'ia', 'terminal', 'agenda', 'laboratorio', 'celular'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
   }
   document.querySelector('.vistas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/' + b.dataset.vista; });
 
@@ -510,6 +510,26 @@
     mapaGrafo ||= BeeGrafoCanvas.montar($('#vista-grafo'), slug => { location.hash = '#/p/' + slug; });
     mapaGrafo.mostrar(red);
   }
+
+  // El mismo mapa, acomodado por tiempo: qué nació primero y de qué salió cada página.
+  let arbolTiempo;
+  async function vistaArbol() {
+    if (pagina) await guardar();
+    if (location.hash !== '#/arbol') return;
+    if (pagina && sucio) {
+      history.replaceState(null, '', '#/p/' + pagina.slug);
+      return;
+    }
+    pagina = null; mostrar('arbol');
+    const datos = await api('GET', '/api/genealogia');
+    if (location.hash !== '#/arbol') return;
+    arbolTiempo ||= BeeArbol.montar($('#vista-arbol'), slug => { location.hash = '#/p/' + slug; });
+    arbolTiempo.mostrar(datos);
+  }
+  $('#grafo-ver-arbol').addEventListener('click', () => { location.hash = '#/arbol'; });
+  $('#arbol-ver-red').addEventListener('click', () => { location.hash = '#/grafo'; });
+  $('#arbol-abrir-todo').addEventListener('click', () => arbolTiempo?.abrirTodo());
+  $('#arbol-cerrar-todo').addEventListener('click', () => arbolTiempo?.cerrarTodo());
 
   async function vistaRecibos() {
     if (pagina) await guardar();
@@ -1003,6 +1023,7 @@
       if (h.startsWith('#/p/')) { if (pagina && pagina.slug !== h.slice(4)) await guardar(); return await abrir(h.slice(4)); }
       if (h === '#/tabla') return await vistaTabla();
       if (h === '#/grafo') return await vistaGrafo();
+      if (h === '#/arbol') return await vistaArbol();
       if (h === '#/recibos') return await vistaRecibos();
       if (h === '#/ia') return await vistaIA();
       if (h === '#/terminal') return await vistaTerminal();

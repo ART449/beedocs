@@ -14,6 +14,7 @@ Gratis para uso personal.
 - Propiedades por página: categoría, estado, dueño, fecha y las que agregues.
 - Vista tabla con filtro y orden.
 - Enlaces `[[slug]]`, retroenlaces y grafo.
+- Árbol de tiempo: qué nació primero y de qué salió cada página.
 - Búsqueda BM25.
 - Recibos encadenados con sha256. Cada cambio deja recibo. El recibo manda, no la nota.
 - IA intercambiable: Ollama local o nube (Gemini, OpenAI compatible, Anthropic), con lista viva de modelos.
