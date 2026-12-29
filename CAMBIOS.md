@@ -1,3 +1,16 @@
+# Sin publicar · el CCP ya prueba lo que dice
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- Antes el mapa solo sabía si un archivo había cambiado. Ahora cada entrada puede traer su
+  prueba: qué afirma y qué archivo de `tests/` lo demuestra.
+- `node ccp.js probar` corre esas pruebas de verdad y deja recibo en `.ccp/recibos.jsonl`:
+  qué se corrió, con qué salió, cuántas pasaron y quién la corrió.
+- Una silla no se califica sola: lo que prueba su propio autor queda en amarillo; pasa a verde
+  cuando lo confirma otra silla. Si cambias el archivo, el recibo viejo deja de valer.
+- La prueba no es un comando libre (el mapa viaja entre máquinas), y el libro de recibos solo
+  crece: si alguien lo edita, `node ccp.js verificar` lo dice.
+- Ocho entradas ya traen prueba: permisos, QR, terminal, API, MCP, abeja y árbol de tiempo.
+
 # Sin publicar · CCP prendido en este repo
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 
