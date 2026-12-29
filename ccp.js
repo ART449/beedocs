@@ -105,8 +105,9 @@ function probar(raiz, { solo = null, quien = 'anonimo', registrar = true, ahora 
       const cuenta = k => Number((String(p.stdout).match(new RegExp(`^# ${k} (\\d+)`, 'm')) || [])[1] ?? NaN);
       const [pruebas, pasan, fallan] = ['tests', 'pass', 'fail'].map(cuenta);
       // Salir con 0 sin haber corrido nada no prueba nada: un archivo sin pruebas también "pasa",
-      // y node lo reporta como una sola prueba con el nombre del archivo. Esa no cuenta.
-      const reales = [...String(p.stdout).matchAll(/^\s*# Subtest: (.+)$/gm)].filter(m => !m[1].trim().replace(/\\/g, '/').endsWith(e.prueba.corre)).length;
+      // y node lo reporta como una sola prueba con el nombre del archivo (en Windows, tests\\\\x.test.js).
+      // Esa no cuenta.
+      const reales = [...String(p.stdout).matchAll(/^\s*# Subtest: (.+)$/gm)].filter(m => !m[1].trim().replace(/[\\/]+/g, '/').endsWith(e.prueba.corre)).length;
       const bien = p.status === 0 && reales > 0 && pasan > 0 && fallan === 0;
       r = { ...base, comando: `node --test ${e.prueba.corre}`, sale: p.status, pruebas, pasan, fallan,
         veredicto: bien ? V.OK : V.NO,
