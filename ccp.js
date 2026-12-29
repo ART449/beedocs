@@ -84,6 +84,9 @@ function cadenaRota(raiz) {
 // Corre las pruebas y devuelve un recibo por entrada que trae prueba.
 // opciones: { solo: id, quien: silla que prueba, registrar: escribir recibos.jsonl, ahora }
 function probar(raiz, { solo = null, quien = 'anonimo', registrar = true, ahora = new Date() } = {}) {
+  // «claude» y «CLAUDE» son la misma silla: si no, bastaría cambiar una letra para calificarse sola.
+  const silla = t => String(t ?? '').trim().toUpperCase();
+  quien = silla(quien) || 'ANONIMO';
   const previos = leerRecibos(raiz);
   let anterior = previos.length ? previos[previos.length - 1].yo : null;
   let n = previos.length;
@@ -91,7 +94,7 @@ function probar(raiz, { solo = null, quien = 'anonimo', registrar = true, ahora 
   for (const e of leerIndice(raiz).entradas) {
     if (!e.prueba || (solo && e.id !== solo)) continue;
     const base = { n: ++n, fecha: ahora.toISOString().replace(/\.\d+Z$/, '+00:00'), id: e.id, afirma: e.prueba.afirma ?? null,
-      quien, autor: e.autor ?? null, independiente: Boolean(e.autor) && quien !== e.autor && quien !== 'anonimo' };
+      quien, autor: e.autor ?? null, independiente: Boolean(silla(e.autor)) && quien !== silla(e.autor) && !['ANONIMO', 'DESCONOCIDO'].includes(quien) };
     const motivo = pruebaInvalida(e.prueba);
     const archivo = path.join(raiz, e.ruta);
     const prueba = motivo ? null : path.join(raiz, ...e.prueba.corre.split('/'));
