@@ -10,7 +10,11 @@
       "autor": "CLAUDE",
       "fecha": "2026-12-29T11:07:56+00:00",
       "sha256": "845bfe74a1e8717169561d28a730068b31ba9837f4657ed5d69ab1e2ae6d08e0",
-      "bytes": 41785
+      "bytes": 41785,
+      "prueba": {
+        "afirma": "El API responde, pide permiso donde debe y deja recibo de cada cambio",
+        "corre": "tests/server.test.js"
+      }
     },
     {
       "id": "lib/permiso.js",
@@ -21,7 +25,11 @@
       "autor": "CLAUDE",
       "fecha": "2026-12-29T11:07:56+00:00",
       "sha256": "165db6deba5b7f845493398bd50ae5bf433a01a3dfcc1c283d2280cd4b4a3301",
-      "bytes": 1712
+      "bytes": 1712,
+      "prueba": {
+        "afirma": "Compartido en la red sin token solo escribe esta máquina o un dispositivo emparejado por QR",
+        "corre": "tests/permiso.test.js"
+      }
     },
     {
       "id": "lib/emparejar.js",
@@ -32,7 +40,11 @@
       "autor": "CLAUDE",
       "fecha": "2026-12-29T11:07:56+00:00",
       "sha256": "47e827edfb0acf17a727cda41b434df85ce8f38c7c2764d55ffcb5b010c7dd9b",
-      "bytes": 3313
+      "bytes": 3313,
+      "prueba": {
+        "afirma": "El código del QR sirve una sola vez y cada dispositivo sale con su propio token",
+        "corre": "tests/emparejar.test.js"
+      }
     },
     {
       "id": "lib/genealogia.js",
@@ -43,7 +55,11 @@
       "autor": "CLAUDE",
       "fecha": "2026-12-29T11:07:56+00:00",
       "sha256": "f23bc9a527ab625b4da2f483f9faed35a7eeefc4526f552ac3c29866096ef9cd",
-      "bytes": 7120
+      "bytes": 7120,
+      "prueba": {
+        "afirma": "El árbol de tiempo saca cuándo nació cada página y de cuál salió",
+        "corre": "tests/genealogia.test.js"
+      }
     },
     {
       "id": "lib/terminal.js",
@@ -54,7 +70,11 @@
       "autor": "CLAUDE",
       "fecha": "2026-12-29T11:07:56+00:00",
       "sha256": "ee2696d1f83a94b08adc777c07cc4fc2fdc87de994a0f3b62200556b93d1749d",
-      "bytes": 5625
+      "bytes": 5625,
+      "prueba": {
+        "afirma": "La terminal viene apagada y fuera de esta máquina exige token",
+        "corre": "tests/terminal.test.js"
+      }
     },
     {
       "id": "public/app.js",
@@ -76,7 +96,11 @@
       "autor": "CLAUDE",
       "fecha": "2026-12-29T11:07:56+00:00",
       "sha256": "9ddc6c5540ed7f6310e7bde769384e05223986a79df7e44764096df965fedaf7",
-      "bytes": 6361
+      "bytes": 6361,
+      "prueba": {
+        "afirma": "La abeja abre el chat flotante y sabe qué página tienes abierta",
+        "corre": "tests/abeja.test.js"
+      }
     },
     {
       "id": "public/arbol.js",
@@ -87,7 +111,11 @@
       "autor": "CLAUDE",
       "fecha": "2026-12-29T11:07:56+00:00",
       "sha256": "da9db2628ddc919de46f9ac51e26781cbcd74fe0d474c3c4ea6d0587e721ef57",
-      "bytes": 11277
+      "bytes": 11277,
+      "prueba": {
+        "afirma": "La vista del árbol de tiempo arma familias, sueltas y avisos",
+        "corre": "tests/arbol.test.js"
+      }
     },
     {
       "id": "mcp.js",
@@ -98,7 +126,11 @@
       "autor": "CLAUDE",
       "fecha": "2026-12-29T11:07:56+00:00",
       "sha256": "2e4d42c03390d85be040fa7df65a5b31b270568206f18ad77812bbbca221afd8",
-      "bytes": 13415
+      "bytes": 13415,
+      "prueba": {
+        "afirma": "El MCP de BeeDocs lista, lee y escribe páginas con los mismos candados que el API",
+        "corre": "tests/mcp.test.js"
+      }
     },
     {
       "id": "MANUAL.md",
@@ -118,9 +150,9 @@
       "que_es": "Bitácora de cambios",
       "semaforo": "verde",
       "autor": "CLAUDE",
-      "fecha": "2026-12-29T11:09:32+00:00",
-      "sha256": "b55af3966fbf526a5bd07acddc377a7cd8e192ce4c02fc1aa10cc1298811a546",
-      "bytes": 4661
+      "fecha": "2026-12-29T11:20:52+00:00",
+      "sha256": "16e57ca138a791d9dd98f990f901142c0ba90580fbde86e0774c79e4950156e2",
+      "bytes": 5513
     },
     {
       "id": "AGENTS.md",
@@ -129,9 +161,9 @@
       "que_es": "Reglas para agentes que tocan este repo",
       "semaforo": "verde",
       "autor": "CLAUDE",
-      "fecha": "2026-12-29T11:09:32+00:00",
-      "sha256": "5218372dfffde04e886db96efa60983b6f92b75ccbd99c9312ddc2de60316766",
-      "bytes": 4854
+      "fecha": "2026-12-29T11:20:52+00:00",
+      "sha256": "98526f0f25f5f96c4ec5ebf7346cfaea09bb891eafb154b91a9854b5a2bbb817",
+      "bytes": 5756
     },
     {
       "id": "tests",

@@ -59,3 +59,8 @@ Antes de trabajar, carga el CCP de `.ccp/` (herramienta MCP `ccp_cargar`).
 <!-- CCP:FIN -->
 
 Sin el MCP a la mano: `node ccp.js verificar` da el recibo del índice y `node ccp.js actualizar` pone al día la huella de lo que cambiaste. `npm test` falla si el índice quedó viejo, para que el mapa nunca diga algo que ya no es cierto.
+La huella solo dice que el archivo no cambió. Para saber si lo que una entrada **afirma** es cierto, la entrada trae su `prueba` (`afirma` + `corre`, un archivo de `tests/`) y `node ccp.js probar` la corre y deja recibo en `.ccp/recibos.jsonl`: qué se corrió, con qué salió, cuántas pasaron, la huella del archivo probado y **quién** la corrió. Reglas:
+- Una silla no se califica sola: si la corre el mismo autor de la entrada queda 🟡; queda 🟢 cuando la corre **otra** silla (`CCP_AGENTE=<tu silla> node ccp.js probar`). Firma con tu silla, nunca con la de otra.
+- El recibo vale mientras el archivo y su prueba sigan iguales; si cambias uno, vuelve a correrla.
+- `corre` no es un comando libre: el índice viaja entre máquinas y un comando libre sería código ajeno corriendo aquí.
+- El libro de recibos solo crece. No lo edites ni le quites líneas: `node ccp.js verificar` lo nota.
