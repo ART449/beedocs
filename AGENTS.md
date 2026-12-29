@@ -34,6 +34,7 @@ Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibo
 - `lib/propiedades.js` — propiedades fijas (categoria, estado, dueno, fecha): alias de Notion, deducción y completar sin pisar.
 - `lib/laboratorio.js` — registro de herramientas (`herramientas/` y `datos/herramientas/`) que corren por la terminal.
 - `lib/buscar.js` — búsqueda BM25.
+- `lib/genealogia.js` — árbol de tiempo: cuándo nació cada página y de cuál salió (propiedad `origen` o sugerido por enlaces). Puro, sin disco.
 - `lib/recibos.js` — recibos encadenados con sha256.
 - `lib/emparejar.js` — códigos de un solo uso (QR) y token propio por dispositivo.
 - `lib/candado.js` — una sola instancia por carpeta de datos (`datos/instancia.<n>.lock`, con latido).
@@ -41,7 +42,7 @@ Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibo
 - `lib/agente.js` — ciclo del agente (protocolo JSON en texto, máx. 6 pasos).
 - `lib/terminal.js` — ejecutor de comandos con SSE y candados.
 - `lib/agenda.js` — agenda: eventos programados, repetición y motor con reloj inyectable (`datos/agenda.json`).
-- `public/` — interfaz: editor de bloques (`app.js`), Markdown↔bloques (`bloques.js`), bloques Colmena (`widgets.js`), mascota CyberBee × OctoHype (`companion.js`, `mascotas/`), cuadros propios (`dialogos.js`) y pantalla chica (`movil.js`, `movil.css`). No uses `prompt()`, `confirm()` ni `alert()`: no salen en la app de Android; usa `BeeUI`.
+- `public/` — interfaz: editor de bloques (`app.js`), Markdown↔bloques (`bloques.js`), bloques Colmena (`widgets.js`), grafo (`grafo-canvas.js`), árbol de tiempo (`arbol.js`), mascota CyberBee × OctoHype (`companion.js`, `mascotas/`), cuadros propios (`dialogos.js`) y pantalla chica (`movil.js`, `movil.css`). No uses `prompt()`, `confirm()` ni `alert()`: no salen en la app de Android; usa `BeeUI`.
 - `paginas/` — páginas de ejemplo que se siembran la primera vez. Genéricas: nada personal de nadie.
 - `paginas-colmena/` — páginas de La Colmena; solo se siembran con `BEEDOCS_PAQUETE=colmena`.
 - `herramientas/` — herramientas de ejemplo del laboratorio (genéricas). Las de cada quien van en `datos/herramientas/`.

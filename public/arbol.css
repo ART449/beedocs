@@ -1,0 +1,42 @@
+/* © 2026 iArtLabs / Javier Arturo Torres Casillas */
+/* Árbol de tiempo: el tiempo va de izquierda a derecha y cada página cuelga de la que le dio origen. */
+#vista-arbol { max-width: none; }
+.arbol-cabeza { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.arbol-cabeza h1 { margin: 0 auto 0 0; }
+.arbol-botones { display: flex; flex-wrap: wrap; gap: 8px; }
+.arbol-botones button { border-radius: 8px; padding: 6px 12px; cursor: pointer; min-height: 2.2rem; }
+#arbol-resumen { margin: 10px 0 14px; max-width: 70ch; color: var(--texto); line-height: 1.5; }
+
+#arbol-lienzo { position: relative; overflow: auto; border: 1px solid var(--linea); border-radius: 12px; background: var(--fondo); max-height: calc(100vh - 290px); min-height: 220px; overscroll-behavior: contain; }
+#arbol-lienzo:focus-visible { outline: 2px solid var(--acento); outline-offset: 2px; }
+.arbol-meses { position: sticky; top: 0; z-index: 2; height: 30px; background: var(--lateral); border-bottom: 1px solid var(--linea); }
+.arbol-meses span { position: absolute; top: 6px; padding-left: 6px; font-size: 12px; color: var(--suave); white-space: nowrap; text-transform: capitalize; }
+.arbol-cuerpo { position: relative; margin-top: -30px; }
+.arbol-cuerpo svg { position: absolute; inset: 0; pointer-events: none; }
+.arbol-cuerpo .rejilla line { stroke: var(--linea); stroke-width: 1; }
+.arbol-cuerpo .lineas path { fill: none; stroke: var(--suave); stroke-width: 1.5; }
+.arbol-cuerpo .lineas path.sugerido { stroke-dasharray: 4 4; opacity: .75; }
+
+.arbol-fila { position: absolute; height: 34px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+.arbol-punto { flex: none; width: 14px; height: 14px; margin: 0 2px; border-radius: 50%; background: var(--miel); border: 2px solid var(--texto); box-sizing: border-box; }
+.arbol-fila.aprox .arbol-punto { background: var(--fondo); border-style: dashed; }
+.arbol-fila.suelta .arbol-punto { background: var(--lateral); }
+.arbol-fila a { color: var(--texto); text-decoration: none; font-weight: 600; padding: 3px 8px; border-radius: 8px; background: var(--fondo); border: 1px solid var(--linea); max-width: 46ch; overflow: hidden; text-overflow: ellipsis; }
+.arbol-fila a:hover, .arbol-fila a:focus-visible { background: var(--miel-suave); border-color: var(--miel); outline: none; }
+.arbol-fecha { font-size: 12px; color: var(--suave); }
+.arbol-rama { flex: none; font-size: 12px; padding: 2px 8px; min-height: 24px; border-radius: 999px; border: 1px solid var(--linea); background: var(--lateral); color: var(--texto); cursor: pointer; }
+.arbol-rama:hover, .arbol-rama:focus-visible { border-color: var(--miel); background: var(--miel-suave); outline: none; }
+.arbol-grupo .arbol-rama { font-size: 13px; padding: 4px 12px; margin-left: 4px; }
+
+.arbol-leyenda { margin-top: 10px; font-size: 13px; }
+.arbol-leyenda i { display: inline-block; vertical-align: middle; width: 26px; margin: 0 4px 0 10px; border-top: 2px solid var(--suave); }
+.arbol-leyenda i.sugerido { border-top-style: dashed; }
+.arbol-leyenda i:first-child { margin-left: 0; }
+#arbol-avisos { margin: 8px 0 0; padding-left: 20px; font-size: 13px; color: var(--peligro); }
+
+@media (max-width: 760px), (pointer: coarse) and (max-height: 500px) {
+  #arbol-lienzo { max-height: none; height: calc(100dvh - 300px); min-height: 260px; }
+  .arbol-fila a { max-width: 30ch; }
+  .arbol-botones button { min-height: 2.6rem; }
+  #vista-grafo .grafo-controles #grafo-ver-arbol { flex: 1 0 100%; font-size: 15px; }
+}

@@ -19,6 +19,7 @@ const { completar: completarFijas, FIJAS, categoriaPorNombre } = require('./lib/
 const { Laboratorio } = require('./lib/laboratorio');
 const { tomarCandado } = require('./lib/candado');
 const { Emparejador, direccionPublica } = require('./lib/emparejar');
+const { genealogia } = require('./lib/genealogia');
 
 const VERSION = '0.5.0';
 const RAIZ = __dirname;
@@ -381,6 +382,11 @@ ruta('GET', /^\/api\/grafo$/, () => {
     aristas: paginas.flatMap(p => enlacesDe(p.cuerpo).filter(s => existentes.has(s)).map(s => ({ de: p.slug, a: s }))),
   };
 });
+
+// Árbol genealógico: qué nació primero y de qué salió cada página. Solo lectura, sin recibo.
+ruta('GET', /^\/api\/genealogia$/, () => genealogia(almacen.listar(), enlacesDe, {
+  fechaArchivo: slug => almacen.crudo(slug)?.mtime || '',
+}));
 
 ruta('GET', /^\/api\/recibos$/, (req, m, url) => {
   const slug = url.searchParams.get('slug');

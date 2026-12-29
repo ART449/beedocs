@@ -74,7 +74,7 @@ También repara archivos con saltos de línea de Windows (CRLF), BOM o un frontm
 
 ## 9. Enlaces y grafo
 
-Escribe `[[slug]]` para enlazar a otra página. Al final de cada página salen los retroenlaces. **◎ Grafo** muestra cómo se conectan: arrastra una página para mover su racimo, pasa el cursor para ver sus vecinas y usa **Pantalla completa** para verlo en grande (Esc para salir).
+Escribe `[[slug]]` para enlazar a otra página. Al final de cada página salen los retroenlaces. **◎ Grafo** muestra cómo se conectan: arrastra una página para mover su racimo, pasa el cursor para ver sus vecinas y usa **Pantalla completa** para verlo en grande (Esc para salir). El botón **🌳 Árbol de tiempo** acomoda ese mismo mapa por fechas (sección 24).
 
 ## 10. Búsqueda
 
@@ -284,6 +284,31 @@ Con pantalla chica BeeDocs cambia de forma. Tus páginas son las mismas.
 - **Agenda:** los puntos dicen qué días tienen algo. Toca un día y abajo sale su lista con **＋ Programar este día**. Para mover un evento, ábrelo y cambia el día.
 - **IA:** Enter hace un renglón nuevo; se manda con **Mandar**.
 - **Terminal:** la salida llena la pantalla y la caja del comando queda siempre abajo. **↑** trae el comando anterior.
+- **Árbol de tiempo:** se entra desde el Grafo. Desliza hacia los lados para avanzar en el tiempo y hacia abajo para ver más páginas.
 - **Grafo:** buscar y colores arriba, botones abajo. Toca una página para prender sus vecinas y luego **Abrir página**. Arrástrala para mover su racimo; pellizca para acercar.
 
 BeeDocs solo guarda cuando cambias algo. Leer una página ya no deja recibo.
+
+## 24. Árbol de tiempo
+
+En **◎ Grafo** toca **🌳 Árbol de tiempo**. Es el mismo mapa, acomodado como árbol genealógico: qué nació primero, qué salió de ahí y qué se le fue colgando. **◎ Ver como red** regresa al grafo.
+
+- El tiempo corre de izquierda a derecha, con los meses arriba. Cada página va en su renglón, debajo de la que le dio origen.
+- Arriba, en palabras: qué fue lo primero que nació, cuánto tiempo llevas construyendo y cuántas familias y páginas sueltas hay.
+- El globito con número (▾ 15) abre o cierra todo lo que salió de esa página. **Abrir todo** y **Cerrar todo** lo hacen de un jalón. Con más de 80 páginas arranca con cada familia abierta solo en su primer piso.
+- Toca una página para abrirla.
+
+**Cuándo nació una página.** Se toma el día más viejo entre sus propiedades `fecha` y `creado`: una página migrada conserva su día original en `fecha` aunque `creado` sea el de la mudanza. Si no trae ninguna, se usa la fecha del archivo y sale marcada como aproximada (≈, punto hueco).
+
+**De qué salió.** Tú mandas: agrégale a la página la propiedad `origen` con el slug de la página de la que salió (también vale `[[slug]]`). Esa línea sale firme.
+
+Si no dices nada, BeeDocs lo sugiere con los enlaces y lo pinta con línea punteada:
+
+1. la página más reciente, nacida antes, que ella misma enlaza;
+2. si no enlaza a ninguna más vieja, la más reciente que la enlaza a ella.
+
+Una sugerencia nunca cuelga una página de otra más nueva. El mismo día (una mudanza trae cientos) va primero la más citada. Lo sugerido es eso, una sugerencia: para corregirlo, pon `origen`.
+
+Las **páginas sueltas** (no salieron de otra ni dieron otra) van juntas al final. Si un `origen` apunta a una página que no existe, a sí misma o cierra un ciclo, sale un aviso en rojo debajo del árbol y esa página se trata como si no lo tuviera.
+
+Ver el árbol es lectura: no deja recibo.
