@@ -34,7 +34,7 @@ Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibo
 - `lib/propiedades.js` — propiedades fijas (categoria, estado, dueno, fecha): alias de Notion, deducción y completar sin pisar.
 - `lib/laboratorio.js` — registro de herramientas (`herramientas/` y `datos/herramientas/`) que corren por la terminal.
 - `lib/buscar.js` — búsqueda BM25.
-- `lib/genealogia.js` — árbol de tiempo: cuándo nació cada página y de cuál salió (propiedad `origen` o sugerido por enlaces). Puro, sin disco.
+- `lib/genealogia.js` — árbol de tiempo: cuándo nació cada página y de cuál salió (propiedad `viene_de`, padre heredado de la mudanza o sugerido por enlaces). Puro, sin disco.
 - `lib/recibos.js` — recibos encadenados con sha256.
 - `lib/emparejar.js` — códigos de un solo uso (QR) y token propio por dispositivo.
 - `lib/candado.js` — una sola instancia por carpeta de datos (`datos/instancia.<n>.lock`, con latido).

@@ -15,6 +15,7 @@
 .arbol-cuerpo svg { position: absolute; inset: 0; pointer-events: none; }
 .arbol-cuerpo .rejilla line { stroke: var(--linea); stroke-width: 1; }
 .arbol-cuerpo .lineas path { fill: none; stroke: var(--suave); stroke-width: 1.5; }
+.arbol-cuerpo .lineas path.heredado { stroke-width: 1; }
 .arbol-cuerpo .lineas path.sugerido { stroke-dasharray: 4 4; opacity: .75; }
 
 .arbol-fila { position: absolute; height: 34px; display: flex; align-items: center; gap: 8px; white-space: nowrap; }
@@ -30,6 +31,7 @@
 
 .arbol-leyenda { margin-top: 10px; font-size: 13px; }
 .arbol-leyenda i { display: inline-block; vertical-align: middle; width: 26px; margin: 0 4px 0 10px; border-top: 2px solid var(--suave); }
+.arbol-leyenda i.heredado { border-top-width: 1px; }
 .arbol-leyenda i.sugerido { border-top-style: dashed; }
 .arbol-leyenda i:first-child { margin-left: 0; }
 #arbol-avisos { margin: 8px 0 0; padding-left: 20px; font-size: 13px; color: var(--peligro); }

@@ -298,17 +298,18 @@ En **◎ Grafo** toca **🌳 Árbol de tiempo**. Es el mismo mapa, acomodado com
 - El globito con número (▾ 15) abre o cierra todo lo que salió de esa página. **Abrir todo** y **Cerrar todo** lo hacen de un jalón. Con más de 80 páginas arranca con cada familia abierta solo en su primer piso.
 - Toca una página para abrirla.
 
-**Cuándo nació una página.** Se toma el día más viejo entre sus propiedades `fecha` y `creado`: una página migrada conserva su día original en `fecha` aunque `creado` sea el de la mudanza. Si no trae ninguna, se usa la fecha del archivo y sale marcada como aproximada (≈, punto hueco).
+**Cuándo nació una página.** Se toma el día más viejo entre `creado` y toda propiedad que empiece con `fecha` (`fecha`, `fecha_notion`, `fecha_drive`…). Así una página migrada conserva su día de verdad aunque `creado` sea el de la mudanza. Si no trae ninguna, se usa la fecha del archivo y sale marcada como aproximada (≈, punto hueco).
 
-**De qué salió.** Tú mandas: agrégale a la página la propiedad `origen` con el slug de la página de la que salió (también vale `[[slug]]`). Esa línea sale firme.
+**De qué salió.** Hay tres fuentes, en este orden:
 
-Si no dices nada, BeeDocs lo sugiere con los enlaces y lo pinta con línea punteada:
+1. **Lo que tú dices.** Agrégale a la página la propiedad `viene_de` con el slug de la página de la que salió (también vale `[[slug]]`). Eso manda y sale con línea firme.
+2. **Lo heredado de la mudanza.** Si la página trae `padre` o una propiedad que termine en `_padre` (`notion_padre`), cuelga de esa página, como colgaba donde vivía antes. Línea delgada.
+3. **Lo sugerido por los enlaces.** Si no hay nada de lo anterior: la página más reciente, nacida antes, que ella misma enlaza; y si no enlaza a ninguna más vieja, la más reciente que la enlaza a ella. Línea punteada.
 
-1. la página más reciente, nacida antes, que ella misma enlaza;
-2. si no enlaza a ninguna más vieja, la más reciente que la enlaza a ella.
+Una sugerencia nunca cuelga una página de otra más nueva. El mismo día (una mudanza trae cientos) va primero la más citada. Para corregir lo heredado o lo sugerido, pon `viene_de`.
 
-Una sugerencia nunca cuelga una página de otra más nueva. El mismo día (una mudanza trae cientos) va primero la más citada. Lo sugerido es eso, una sugerencia: para corregirlo, pon `origen`.
+La propiedad `origen` no se usa aquí: en las páginas migradas ya dice de dónde vinieron (`notion`, `drive`).
 
-Las **páginas sueltas** (no salieron de otra ni dieron otra) van juntas al final. Si un `origen` apunta a una página que no existe, a sí misma o cierra un ciclo, sale un aviso en rojo debajo del árbol y esa página se trata como si no lo tuviera.
+Las **páginas sueltas** (no salieron de otra ni dieron otra) van juntas al final. Si un `viene_de` apunta a una página que no existe, a sí misma o cierra un ciclo, sale un aviso en rojo debajo del árbol y esa página se trata como si no lo tuviera.
 
 Ver el árbol es lectura: no deja recibo.

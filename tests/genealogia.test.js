@@ -46,7 +46,7 @@ test('el origen dicho a mano manda sobre lo sugerido y no sale como sugerido', (
   const a = arbol([
     { slug: 'empresa', creado: '2026-01-01' },
     { slug: 'karaoke', creado: '2026-02-01', cuerpo: 'nace en [[empresa]]' },
-    { slug: 'bus', creado: '2026-05-01', origen: '[[karaoke]]', cuerpo: 'ver [[empresa]]' },
+    { slug: 'bus', creado: '2026-05-01', viene_de: '[[karaoke]]', cuerpo: 'ver [[empresa]]' },
   ]);
   assert.deepEqual([nodo(a, 'bus').padre, nodo(a, 'bus').sugerido], ['karaoke', false]);
   assert.deepEqual([nodo(a, 'karaoke').padre, nodo(a, 'karaoke').sugerido], ['empresa', true]);
@@ -98,11 +98,11 @@ test('mismo día y mismas citas: el orden por slug evita ciclos', () => {
   assert.equal(nodo(a, 'b').padre, 'a');
 });
 
-test('origen que no existe o que apunta a sí misma: aviso y se sugiere lo normal', () => {
+test('viene_de que no existe o que apunta a sí misma: aviso y se sugiere lo normal', () => {
   const a = arbol([
     { slug: 'raiz', creado: '2026-01-01' },
-    { slug: 'x', creado: '2026-02-01', origen: 'fantasma', cuerpo: '[[raiz]]' },
-    { slug: 'y', creado: '2026-03-01', origen: 'y' },
+    { slug: 'x', creado: '2026-02-01', viene_de: 'fantasma', cuerpo: '[[raiz]]' },
+    { slug: 'y', creado: '2026-03-01', viene_de: 'y' },
   ]);
   assert.equal(nodo(a, 'x').padre, 'raiz');
   assert.equal(nodo(a, 'y').padre, null);
@@ -111,9 +111,9 @@ test('origen que no existe o que apunta a sí misma: aviso y se sugiere lo norma
 
 test('ciclo dicho a mano: se corta y queda aviso, sin colgarse', () => {
   const a = arbol([
-    { slug: 'a', creado: '2026-01-01', origen: 'b' },
-    { slug: 'b', creado: '2026-02-01', origen: 'a' },
-    { slug: 'c', creado: '2026-03-01', origen: 'b' },
+    { slug: 'a', creado: '2026-01-01', viene_de: 'b' },
+    { slug: 'b', creado: '2026-02-01', viene_de: 'a' },
+    { slug: 'c', creado: '2026-03-01', viene_de: 'b' },
   ]);
   const raices = a.nodos.filter(n => !n.padre).map(n => n.id);
   assert.equal(raices.length, 1);
@@ -124,9 +124,9 @@ test('ciclo dicho a mano: se corta y queda aviso, sin colgarse', () => {
 test('niveles, descendientes, familias y sueltas', () => {
   const a = arbol([
     { slug: 'r', creado: '2026-01-01' },
-    { slug: 'h1', creado: '2026-02-01', origen: 'r' },
-    { slug: 'h2', creado: '2026-03-01', origen: 'r' },
-    { slug: 'n1', creado: '2026-04-01', origen: 'h1' },
+    { slug: 'h1', creado: '2026-02-01', viene_de: 'r' },
+    { slug: 'h2', creado: '2026-03-01', viene_de: 'r' },
+    { slug: 'n1', creado: '2026-04-01', viene_de: 'h1' },
     { slug: 'sola', creado: '2026-05-01' },
   ]);
   assert.deepEqual([nodo(a, 'r').nivel, nodo(a, 'h1').nivel, nodo(a, 'n1').nivel], [0, 1, 2]);
@@ -145,6 +145,32 @@ test('resumen: lo primero que nació y cuántos días van', () => {
   assert.deepEqual(a.resumen.primera, { id: 'primera', titulo: 'Primera', icono: '🐝', nacio: '2026-04-03', aprox: false });
   assert.equal(a.resumen.diasConstruyendo, 270);
   assert.equal(a.resumen.ultima.nacio, '2026-06-01');
+});
+
+test('nace el día más viejo de cualquier propiedad fecha_* (la mudanza trae fecha_notion)', () => {
+  const a = arbol([
+    { slug: 'de-notion', fecha: '2026-12-19', creado: '2026-12-21T19:06:40Z', fecha_notion: '2026-10-02T13:12:47.791Z', actualizado: '2026-01-01T00:00:00Z' },
+    { slug: 'de-drive', fecha: '2026-12-19', creado: '2026-12-21', fecha_drive: '2026-12-07' },
+  ]);
+  assert.deepEqual([nodo(a, 'de-notion').nacio, nodo(a, 'de-notion').fuente], ['2026-10-02', 'fecha_notion']);
+  assert.deepEqual([nodo(a, 'de-drive').nacio, nodo(a, 'de-drive').fuente], ['2026-12-07', 'fecha_drive']);
+});
+
+test('heredado: notion_padre cuelga la página de su padre de la mudanza; viene_de le gana', () => {
+  const a = arbol([
+    { slug: 'tablero', creado: '2026-05-01' },
+    { slug: 'hija', creado: '2026-04-01', notion_padre: 'tablero', cuerpo: '[[otra]]' },
+    { slug: 'otra', creado: '2026-03-01' },
+    { slug: 'movida', creado: '2026-06-01', notion_padre: 'tablero', viene_de: 'otra' },
+    { slug: 'huerfana', creado: '2026-07-01', notion_padre: 'no-se-mudo', cuerpo: '[[otra]]' },
+    { slug: 'origen-ajeno', creado: '2026-08-01', origen: 'notion' },
+  ]);
+  assert.deepEqual([nodo(a, 'hija').padre, nodo(a, 'hija').tipo, nodo(a, 'hija').sugerido], ['tablero', 'heredado', false]);
+  assert.deepEqual([nodo(a, 'movida').padre, nodo(a, 'movida').tipo], ['otra', 'dicho']);
+  assert.deepEqual([nodo(a, 'huerfana').padre, nodo(a, 'huerfana').tipo], ['otra', 'sugerido']);
+  assert.equal(nodo(a, 'origen-ajeno').padre, null);
+  assert.deepEqual(a.avisos, []);
+  assert.deepEqual([a.resumen.dichos, a.resumen.heredados, a.resumen.sugeridos], [1, 1, 1]);
 });
 
 test('sin páginas no truena', () => {

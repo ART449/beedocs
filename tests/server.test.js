@@ -124,7 +124,7 @@ test('GET /api/grafo trae aristas solo a páginas existentes', async () => {
 test('GET /api/genealogia: el origen dicho manda, lo demás se sugiere y no deja recibo', async () => {
   const antes = (await api('GET', '/api/recibos')).json.length;
   await api('POST', '/api/paginas', { titulo: 'Tronco Arbol', cuerpo: 'raíz' });
-  await api('POST', '/api/paginas', { titulo: 'Rama Arbol', cuerpo: 'x', origen: '[[tronco-arbol]]' });
+  await api('POST', '/api/paginas', { titulo: 'Rama Arbol', cuerpo: 'x', viene_de: '[[tronco-arbol]]' });
   const creadas = (await api('GET', '/api/recibos')).json.length;
   const r = await api('GET', '/api/genealogia');
   assert.equal(r.status, 200);

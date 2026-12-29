@@ -71,7 +71,7 @@
     const poner = (n, padre) => {
       const fila = { id: n.id, nodo: n, x: xDe(n), y: CABEZA + filas.length * FILA + FILA / 2, abierto: abiertos.has(n.id) };
       filas.push(fila);
-      if (padre) lineas.push({ d: `M${padre.x} ${padre.y + 7}V${fila.y}H${fila.x - 7}`, sugerido: !!n.sugerido, de: padre.id, a: n.id });
+      if (padre) lineas.push({ d: `M${padre.x} ${padre.y + 7}V${fila.y}H${fila.x - 7}`, sugerido: !!n.sugerido, tipo: n.tipo || '', de: padre.id, a: n.id });
       if (fila.abierto) n.hijos.forEach(h => porId.has(h) && poner(porId.get(h), fila));
     };
     (datos.familias || []).forEach(id => porId.has(id) && poner(porId.get(id), null));
@@ -102,7 +102,12 @@
     }
     const pl = (n, uno, varios) => `${n} ${n === 1 ? uno : varios}`;
     frases.push(`Hay ${pl(r.paginas, 'página', 'páginas')}: ${pl(r.familias, 'familia', 'familias')} y ${pl(r.sueltas, 'suelta', 'sueltas')}.`);
-    if (r.sugeridos || r.dichos) frases.push(`De los orígenes, ${pl(r.dichos, 'lo dijiste tú', 'los dijiste tú')} y ${pl(r.sugeridos, 'es sugerido por los enlaces', 'son sugeridos por los enlaces')}.`);
+    const origenes = [
+      r.dichos && pl(r.dichos, 'lo dijiste tú', 'los dijiste tú'),
+      r.heredados && pl(r.heredados, 'viene de la mudanza', 'vienen de la mudanza'),
+      r.sugeridos && pl(r.sugeridos, 'es sugerido por los enlaces', 'son sugeridos por los enlaces'),
+    ].filter(Boolean);
+    if (origenes.length) frases.push(`De los orígenes, ${origenes.length === 1 ? origenes[0] : origenes.slice(0, -1).join(', ') + ' y ' + origenes[origenes.length - 1]}.`);
     if (r.aproximadas) frases.push(`${pl(r.aproximadas, 'fecha es aproximada', 'fechas son aproximadas')} (sale del archivo).`);
     if (r.sinFecha) frases.push(`${pl(r.sinFecha, 'página no trae fecha', 'páginas no traen fecha')}.`);
     return frases.join(' ');
@@ -119,7 +124,7 @@
       const d = disponer(datos, abiertos, { ancho: Math.max(320, lienzo.clientWidth - 2), sueltasAbiertas });
       const meses = d.meses.map(m => `<span style="left:${m.x}px">${esc(m.etiqueta)}</span>`).join('');
       const rejilla = d.meses.map(m => `<line x1="${m.x}" y1="0" x2="${m.x}" y2="${d.alto}"/>`).join('');
-      const lineas = d.lineas.map(l => `<path d="${l.d}"${l.sugerido ? ' class="sugerido"' : ''}/>`).join('');
+      const lineas = d.lineas.map(l => `<path d="${l.d}"${l.tipo && l.tipo !== 'dicho' ? ` class="${l.tipo}"` : ''}/>`).join('');
       const filas = d.filas.map(f => {
         if (f.grupo) {
           return `<div class="arbol-fila arbol-grupo" style="left:${f.x - 9}px;top:${f.y - FILA / 2}px"><button type="button" class="arbol-rama" data-sueltas aria-expanded="${f.abierto}">${f.abierto ? '▾' : '▸'} ${f.cuantas} ${f.cuantas === 1 ? 'página suelta' : 'páginas sueltas'}</button><span class="arbol-fecha">no salieron de otra ni dieron otra</span></div>`;
@@ -128,7 +133,7 @@
         const rama = n.hijos.length
           ? `<button type="button" class="arbol-rama" data-rama="${esc(n.id)}" aria-expanded="${f.abierto}" aria-label="${f.abierto ? 'Cerrar' : 'Abrir'} lo que salió de ${esc(n.titulo)}">${f.abierto ? '▾' : '▸'} ${n.descendientes}</button>`
           : '';
-        const origen = n.padre ? (n.sugerido ? 'origen sugerido por los enlaces' : 'origen dicho por ti') : 'no salió de otra página';
+        const origen = { dicho: 'origen dicho por ti', heredado: 'origen heredado de la mudanza', sugerido: 'origen sugerido por los enlaces' }[n.tipo] || 'no salió de otra página';
         return `<div class="arbol-fila${n.aprox ? ' aprox' : ''}${f.suelta ? ' suelta' : ''}" style="left:${f.x - 9}px;top:${f.y - FILA / 2}px">`
           + `<i class="arbol-punto" aria-hidden="true"></i>`
           + `<a href="#/p/${encodeURIComponent(n.id)}" data-slug="${esc(n.id)}" title="${esc(fechaCorta(n.nacio))}${n.aprox ? ' (aproximada)' : ''} · ${origen}">${esc(n.icono || '📄')} ${esc(n.titulo)}</a>`

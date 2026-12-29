@@ -8,8 +8,8 @@ const { enlacesDe } = require('../lib/store');
 
 const datos = () => genealogia([
   { slug: 'empresa', titulo: 'Empresa', creado: '2026-01-10' },
-  { slug: 'producto-uno', titulo: 'Producto uno', creado: '2026-03-05', origen: 'empresa' },
-  { slug: 'producto-dos', titulo: 'Producto dos', creado: '2026-06-20', origen: 'empresa' },
+  { slug: 'producto-uno', titulo: 'Producto uno', creado: '2026-03-05', viene_de: 'empresa' },
+  { slug: 'producto-dos', titulo: 'Producto dos', creado: '2026-06-20', viene_de: 'empresa' },
   { slug: 'pieza', titulo: 'Pieza', creado: '2026-08-01', cuerpo: 'sale de [[producto-uno]]' },
   { slug: 'nota-suelta', titulo: 'Nota suelta', creado: '2026-04-15' },
 ], enlacesDe, { hoy: new Date('2026-12-29T00:00:00Z') });
@@ -74,7 +74,7 @@ test('disponer: sin páginas devuelve un lienzo vacío', () => {
 test('abiertosDeInicio: con pocas páginas abre todo; con muchas, solo el primer piso', () => {
   assert.deepEqual([...abiertosDeInicio(datos())].sort(), ['empresa', 'producto-uno']);
   const muchas = [{ slug: 'raiz', creado: '2026-01-01' }];
-  for (let i = 0; i < 90; i++) muchas.push({ slug: 'p' + i, creado: '2026-02-01', origen: i < 3 ? 'raiz' : 'p' + (i % 3) });
+  for (let i = 0; i < 90; i++) muchas.push({ slug: 'p' + i, creado: '2026-02-01', viene_de: i < 3 ? 'raiz' : 'p' + (i % 3) });
   assert.deepEqual([...abiertosDeInicio(genealogia(muchas, enlacesDe))], ['raiz']);
 });
 
