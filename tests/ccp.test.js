@@ -101,6 +101,9 @@ test('probar: si el código deja de hacer lo que dice, sale CONTRADICTED; y el r
 test('probar: una prueba que no corre nada no prueba nada, y la que no existe es EVIDENCE_MISSING', () => {
   const vacia = proyectoConPrueba('// sin pruebas\n');
   assert.equal(probar(vacia, { quien: 'REVISORA', registrar: false })[0].veredicto, 'CONTRADICTED');
+  // Así nombra node el archivo vacío en Windows: con la diagonal invertida y doblada.
+  const tap = '# Subtest: tests\\\\a.test.js\nok 1 - tests\\\\a.test.js\n';
+  assert.equal([...tap.matchAll(/^\s*# Subtest: (.+)$/gm)].filter(m => !m[1].trim().replace(/[\\/]+/g, '/').endsWith('tests/a.test.js')).length, 0);
   const d = proyectoConPrueba();
   fs.rmSync(path.join(d, 'tests', 'a.test.js'));
   const [r] = probar(d, { quien: 'REVISORA', registrar: false });
