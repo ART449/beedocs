@@ -1,2 +1,21 @@
 /* © 2026 iArtLabs / Javier Arturo Torres Casillas — mascota CyberBee × OctoHype (de Bee-Muse) */
 .bee-companion{position:fixed;right:18px;bottom:18px;z-index:35;display:grid;justify-items:center;max-width:155px;pointer-events:none}.bee-companion[hidden]{display:none}.bee-companion.docked{position:static;max-width:none;pointer-events:auto}.bee-companion.docked img{width:96px;height:96px}.bee-companion img{object-fit:contain;filter:drop-shadow(0 5px 10px #0006)}.bee-companion span{padding:3px 8px;border-radius:9px;background:#17131fe8;color:#ffe8aa;font-size:11px;max-width:155px;text-align:center}.bee-companion button{pointer-events:auto;font:10px system-ui;min-height:24px;border:0;border-radius:8px;background:#17131fe0;color:#c5b9d8;padding:4px 8px;margin-top:4px}.bee-panel~.bee-companion{right:auto;left:12px}@media(max-width:600px){.bee-companion{right:5px;bottom:6px;max-width:105px}.bee-companion img{width:76px;height:76px}.bee-companion span{font-size:10px}.bee-companion button{font-size:9px}}
+/* La abeja como chat flotante de la Colmena (abeja-chat.js) */
+.bee-companion img{pointer-events:auto;cursor:pointer}.bee-companion.docked img{cursor:default}
+.abeja-chat{position:fixed;right:18px;bottom:176px;z-index:36;width:min(380px,calc(100vw - 36px));max-height:min(560px,calc(100vh - 200px));display:grid;grid-template-rows:auto 1fr auto;background:#17131f;color:#f3ecff;border:1px solid #3a3350;border-radius:14px;box-shadow:0 18px 40px #000a;overflow:hidden;font:14px/1.45 system-ui,sans-serif}
+.abeja-chat[hidden]{display:none}
+.abeja-chat header{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid #2c2640}
+.abeja-viendo{flex:1;min-width:0;font-size:12px;color:#ffe8aa;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.abeja-cerrar{border:0;background:none;color:#c5b9d8;font-size:16px;min-width:36px;min-height:36px;cursor:pointer}
+.abeja-log{overflow:auto;padding:12px;display:grid;gap:8px;align-content:start;min-height:120px}
+.abeja-log .m{padding:8px 10px;border-radius:10px;white-space:pre-wrap;overflow-wrap:anywhere}
+.abeja-log .m.yo{justify-self:end;background:#3b2f63;max-width:85%}
+.abeja-log .m.ia{background:#221c30}
+.abeja-log .m.error{background:#4a1f28;color:#ffd6dc}
+.abeja-log .m.nota{color:#a99fc0;font-size:12px;padding:0 2px}
+.abeja-log a{color:#ffd166}
+.abeja-form{display:grid;grid-template-columns:1fr auto;gap:8px;padding:10px 12px;border-top:1px solid #2c2640}
+.abeja-destino{grid-column:1/-1;display:flex;gap:14px;font-size:12px;color:#c5b9d8}.abeja-destino[hidden]{display:none}
+.abeja-form textarea{resize:none;border:1px solid #3a3350;border-radius:10px;background:#100d18;color:inherit;padding:8px 10px;font:inherit}
+.abeja-form button{border:0;border-radius:10px;background:#ffd166;color:#1b1500;font-weight:600;padding:0 14px;min-height:40px;cursor:pointer}
+@media(max-width:600px){.abeja-chat{left:0;right:0;bottom:0;width:auto;max-height:78vh;border-radius:16px 16px 0 0;z-index:60}}

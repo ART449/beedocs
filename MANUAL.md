@@ -321,3 +321,14 @@ La propiedad `origen` no se usa aquí: en las páginas migradas ya dice de dónd
 Las **páginas sueltas** (no salieron de otra ni dieron otra) van juntas al final. Si un `viene_de` apunta a una página que no existe, a sí misma o cierra un ciclo, sale un aviso en rojo debajo del árbol y esa página se trata como si no lo tuviera.
 
 Ver el árbol es lectura: no deja recibo.
+
+## 25. La abeja: chat flotante
+
+La abeja de la esquina es el chat de la Colmena. Tócala en cualquier vista y se abre un chat flotante; ✕ o Esc lo cierran. En el celular sale como hoja desde abajo.
+
+- **Ve tu página.** Arriba dice «Viendo: …». Lo que preguntes se contesta con esa página primero y completa, más las otras que coincidan. Por eso entiende «esto», «aquí» o «esta página».
+- **Contesta con la misma IA** que «Preguntar a la IA» (la que tengas escogida, local o nube) y te dice de qué páginas salió la respuesta.
+- **Le habla a la Colmena.** Si BeeDocs arrancó con `INBEEBOX_URL`, aparece la opción «A la Colmena»: tu mensaje sale al canal de `INBEEBOX_CANAL` (por default `ops`), dice qué página veías y deja recibo. Sin INBEEBOX conectado esa opción no aparece.
+- En la vista «Preguntar a la IA» la abeja se queda de mascota junto al chat grande: ahí no abre el flotante.
+
+Para escribirle a la Colmena necesitas poder escribir en BeeDocs (misma regla que guardar una página).

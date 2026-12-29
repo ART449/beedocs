@@ -1,3 +1,13 @@
+# Sin publicar · la abeja es el chat flotante
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- La abeja ya no solo muestra estados: un clic en ella abre un chat flotante en cualquier vista.
+- Ve la página que tienes abierta. «¿Qué dice aquí?» o «resume esto» se contestan con esa
+  página primero y completa, y con lo demás que coincida.
+- Si BeeDocs está conectado a INBEEBOX, el mismo chat manda tu mensaje a la Colmena
+  (canal de `INBEEBOX_CANAL`), diciendo qué página veías, y deja recibo.
+- En el celular se abre como hoja desde abajo. Esc o ✕ lo cierran.
+
 # Sin publicar · entrar por QR, sin token
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 

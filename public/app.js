@@ -366,6 +366,7 @@
   document.addEventListener('pointerdown', e => { if (!$('#menu-barra').hidden && !e.target.closest('#menu-barra, #barra-bloque')) cerrarMenu(); });
 
   // Lo que usa la barra del bloque en el celular (movil.js).
+  window.BeeApi = api; // la abeja flotante (companion.js) pregunta con el mismo candado
   window.BeeEditor = {
     esTexto: i => DE_TEXTO.includes(bloques[i]?.tipo),
     menu: (i, modo) => abrirMenu(cont().children[i], i, modo),

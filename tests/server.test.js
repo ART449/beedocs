@@ -236,6 +236,12 @@ test('POST /api/preguntar sin Ollama da 5xx claro y no se cuelga', async () => {
   assert.ok(Date.now() - t0 < 10000);
 });
 
+test('POST /api/colmena/mensaje sin INBEEBOX conectado da 409 claro', async () => {
+  const r = await api('POST', '/api/colmena/mensaje', { texto: 'hola Colmena' });
+  assert.equal(r.status, 409);
+  assert.match(r.json.error, /INBEEBOX no está conectado/);
+});
+
 test('POST /api/preguntar sin pregunta da 400', async () => {
   assert.equal((await api('POST', '/api/preguntar', {})).status, 400);
   assert.equal((await api('POST', '/api/preguntar', { pregunta: 5 })).status, 400);
