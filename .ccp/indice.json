@@ -133,6 +133,21 @@
       }
     },
     {
+      "id": "mcp-remoto.js",
+      "ruta": "mcp-remoto.js",
+      "tipo": "archivo",
+      "que_es": "Entrada remota del MCP para Claude en la nube (solo lectura, OAuth)",
+      "semaforo": "amarillo",
+      "autor": "CLAUDE",
+      "fecha": "2026-12-31T13:12:22+00:00",
+      "sha256": "31754e2d8494cd50db41e04d71301ca3176a449d70916f7a12a9f0ed1772a6a7",
+      "bytes": 22561,
+      "prueba": {
+        "afirma": "Desde la nube solo salen 7 herramientas de lectura, y solo entra quien trae un código recién generado en la máquina",
+        "corre": "tests/mcp-remoto.test.js"
+      }
+    },
+    {
       "id": "MANUAL.md",
       "ruta": "MANUAL.md",
       "tipo": "archivo",
@@ -150,9 +165,9 @@
       "que_es": "Bitácora de cambios",
       "semaforo": "verde",
       "autor": "CLAUDE",
-      "fecha": "2026-12-29T11:20:52+00:00",
-      "sha256": "16e57ca138a791d9dd98f990f901142c0ba90580fbde86e0774c79e4950156e2",
-      "bytes": 5513
+      "fecha": "2026-12-31T13:12:22+00:00",
+      "sha256": "77e4c807cbb9e748e72549fc4383f95e5f3992cda209893e88960a4104036578",
+      "bytes": 6071
     },
     {
       "id": "AGENTS.md",
@@ -161,9 +176,9 @@
       "que_es": "Reglas para agentes que tocan este repo",
       "semaforo": "verde",
       "autor": "CLAUDE",
-      "fecha": "2026-12-29T11:20:52+00:00",
-      "sha256": "98526f0f25f5f96c4ec5ebf7346cfaea09bb891eafb154b91a9854b5a2bbb817",
-      "bytes": 5756
+      "fecha": "2026-12-31T13:12:22+00:00",
+      "sha256": "15136ca3b7c34df41f3b71b1a1386b590cefda83f6f941bf7045be4c6a29f399",
+      "bytes": 5968
     },
     {
       "id": "tests",

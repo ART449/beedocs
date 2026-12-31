@@ -1,3 +1,12 @@
+# Sin publicar · Claude en la nube puede leer tu BeeDocs
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- `mcp-remoto.js` le pone entrada remota al MCP que ya existía, para usarlo como conector propio
+  en claude.ai, la app del celular o Claude Duet. Solo lectura: 7 de las 15 herramientas.
+- Viene apagada. Se abre con `conectar-claude` y se cierra con `desconectar-claude`; nadie entra
+  sin un código de un solo uso que sale en tu máquina. BeeDocs y su terminal no se publican.
+- Detalle y qué queda expuesto: `MCP.md`, «Usarlo desde la nube».
+
 # Sin publicar · el CCP ya prueba lo que dice
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 
