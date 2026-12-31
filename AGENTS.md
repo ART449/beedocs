@@ -30,6 +30,7 @@ Nunca devuelvas una llave (ni un pedazo) en la API, la UI, los logs o los recibo
 
 ## Cómo está armado
 - `server.js` — API y servidor estático.
+- `mcp.js` — MCP por stdio. `mcp-remoto.js` — entrada remota de ese mismo MCP para Claude en la nube: solo lectura, lista cerrada `PERMITIDAS`. No agregues ahí nada que escriba, gaste o enseñe la terminal.
 - `lib/store.js` — páginas en Markdown con frontmatter (aguanta CRLF, BOM y frontmatter doble).
 - `lib/propiedades.js` — propiedades fijas (categoria, estado, dueno, fecha): alias de Notion, deducción y completar sin pisar.
 - `lib/laboratorio.js` — registro de herramientas (`herramientas/` y `datos/herramientas/`) que corren por la terminal.
