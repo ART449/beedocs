@@ -69,6 +69,17 @@ function leerConfig() { try { return JSON.parse(fs.readFileSync(ARCHIVO_CONFIG, 
 function guardarConfig(c) { fs.writeFileSync(ARCHIVO_CONFIG + '.tmp', JSON.stringify(c, null, 2)); fs.renameSync(ARCHIVO_CONFIG + '.tmp', ARCHIVO_CONFIG); }
 const duenoActual = () => String(process.env.BEEDOCS_DUENO || leerConfig().dueno || '').trim().slice(0, 60);
 
+// Own apps shown in a tab: datos/config.json -> "pestanas": [{ "nombre", "icono", "url" }]. Empty by default.
+function pestanas() {
+  const l = leerConfig().pestanas;
+  return (Array.isArray(l) ? l : []).slice(0, 12).flatMap(p => {
+    try {
+      const u = new URL(String(p.url)), nombre = String(p.nombre || '').trim().slice(0, 40);
+      return nombre && ['http:', 'https:'].includes(u.protocol) && !u.username ? [{ nombre, icono: String(p.icono || '▣').slice(0, 8), url: u.href }] : [];
+    } catch { return []; }
+  });
+}
+
 // Primera vez: copia las páginas de ejemplo. La versión pública siembra SOLO paginas/;
 // el paquete de La Colmena (paginas-colmena/) entra si BEEDOCS_PAQUETE=colmena.
 const PAQUETES = String(process.env.BEEDOCS_PAQUETE || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean);
@@ -385,6 +396,8 @@ ruta('POST', /^\/api\/propiedades\/completar$/, async req => {
   }
   return completarPropiedades({ quien: String(req.headers['x-beedocs-quien'] || 'anonimo') });
 }, true);
+
+ruta('GET', /^\/api\/pestanas$/, () => ({ pestanas: pestanas() }));
 
 ruta('GET', /^\/api\/grafo$/, () => {
   const paginas = almacen.listar();

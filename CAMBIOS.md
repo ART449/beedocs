@@ -1,3 +1,10 @@
+# Sin publicar · Tus apps en una pestaña
+© 2026 iArtLabs / Javier Arturo Torres Casillas
+
+- Abre tus propias apps dentro de BeeDocs, sin brincar de una a otra. Se apuntan en
+  `datos/config.json`: `"pestanas": [{ "nombre": "Mi app", "icono": "📐", "url": "https://..." }]`.
+- De fábrica no trae ninguna. La app de ese enlace tiene que permitir que BeeDocs la muestre.
+
 # Sin publicar · el CCP ya prueba lo que dice
 © 2026 iArtLabs / Javier Arturo Torres Casillas
 

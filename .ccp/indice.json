@@ -7,10 +7,10 @@
       "tipo": "archivo",
       "que_es": "Servidor: rutas del API, permisos y recibos",
       "semaforo": "verde",
-      "autor": "CLAUDE",
-      "fecha": "2026-12-29T11:07:56+00:00",
-      "sha256": "845bfe74a1e8717169561d28a730068b31ba9837f4657ed5d69ab1e2ae6d08e0",
-      "bytes": 41785,
+      "autor": "anonimo",
+      "fecha": "2027-01-02T08:46:22+00:00",
+      "sha256": "112295363f44c54741e47c1825dad9c562211ac3e39abfaf15b56153d611a34d",
+      "bytes": 42384,
       "prueba": {
         "afirma": "El API responde, pide permiso donde debe y deja recibo de cada cambio",
         "corre": "tests/server.test.js"
@@ -82,10 +82,10 @@
       "tipo": "archivo",
       "que_es": "Pantalla principal: vistas, editor y llamadas al API",
       "semaforo": "verde",
-      "autor": "CLAUDE",
-      "fecha": "2026-12-29T11:07:56+00:00",
-      "sha256": "84fb202f08b93b46be59c53cd04f7a5626578219e98b02df7cf1bf5201aa4ace",
-      "bytes": 65463
+      "autor": "anonimo",
+      "fecha": "2027-01-02T08:46:22+00:00",
+      "sha256": "a3328863d6ba8dbacf2a9294fa749919026ab7ad07784e5951472798d9df964e",
+      "bytes": 66665
     },
     {
       "id": "public/abeja-chat.js",
@@ -149,10 +149,10 @@
       "tipo": "archivo",
       "que_es": "Bitácora de cambios",
       "semaforo": "verde",
-      "autor": "CLAUDE",
-      "fecha": "2026-12-29T11:20:52+00:00",
-      "sha256": "16e57ca138a791d9dd98f990f901142c0ba90580fbde86e0774c79e4950156e2",
-      "bytes": 5513
+      "autor": "anonimo",
+      "fecha": "2027-01-02T08:46:22+00:00",
+      "sha256": "42a4f42b4b515b19b5d21196ed67aaa9f608b7dba98c2e9e2481f67b1291be16",
+      "bytes": 5888
     },
     {
       "id": "AGENTS.md",

@@ -442,7 +442,7 @@
   // ---------- Vistas
   function mostrar(v) {
     cerrarMenu();
-    ['pagina', 'tabla', 'grafo', 'arbol', 'recibos', 'ia', 'terminal', 'agenda', 'laboratorio', 'celular'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
+    ['pagina', 'tabla', 'grafo', 'arbol', 'recibos', 'ia', 'terminal', 'agenda', 'laboratorio', 'celular', 'app'].forEach(x => { $('#vista-' + x).hidden = x !== v; });
   }
   document.querySelector('.vistas').addEventListener('click', e => { const b = e.target.closest('button'); if (b) location.hash = '#/' + b.dataset.vista; });
 
@@ -1017,11 +1017,33 @@
     return rutear();
   }
 
+  // ---------- Pestañas de apps propias (datos/config.json). Each app stays loaded while you move around BeeDocs.
+  let apps = [];
+  async function cargarApps() {
+    apps = (await api('GET', '/api/pestanas').catch(() => ({ pestanas: [] }))).pestanas;
+    apps.forEach((p, i) => {
+      const b = document.createElement('button'); b.dataset.vista = 'app/' + i; b.textContent = `${p.icono} ${p.nombre}`;
+      document.querySelector('.vistas').append(b);
+    });
+  }
+  function vistaApp(i) {
+    const p = apps[i]; if (!p) throw new Error('Esa pestaña ya no está en la configuración.');
+    const caja = $('#vista-app'); let marco = caja.querySelector(`iframe[data-i="${i}"]`);
+    if (!marco) {
+      marco = document.createElement('iframe'); marco.dataset.i = i; marco.title = p.nombre; marco.src = p.url;
+      marco.allow = 'publickey-credentials-get *; publickey-credentials-create *; camera *; microphone *; fullscreen *; autoplay *; clipboard-write *';
+      caja.append(marco);
+    }
+    caja.querySelectorAll('iframe').forEach(x => { x.hidden = x !== marco; });
+    mostrar('app');
+  }
+
   // ---------- Rutas
   async function rutear() {
     const h = location.hash;
     try {
       if (h.startsWith('#/p/')) { if (pagina && pagina.slug !== h.slice(4)) await guardar(); return await abrir(h.slice(4)); }
+      if (h.startsWith('#/app/')) return vistaApp(Number(h.slice(6)));
       if (h === '#/tabla') return await vistaTabla();
       if (h === '#/grafo') return await vistaGrafo();
       if (h === '#/arbol') return await vistaArbol();
@@ -1042,6 +1064,7 @@
   addEventListener('beforeunload', () => { if (timer && pagina) navigator.sendBeacon?.('/api/noop'); });
 
   (async () => {
+    await cargarApps();
     await cargarLista();
     const s = await api('GET', '/api/salud').catch(() => null);
     $('#poner-token').hidden = !s?.protegido;

@@ -289,3 +289,15 @@ test('agenda sin INBEEBOX: el BZZ falla con error claro guardado en el evento', 
   const pr = await api('POST', `/api/agenda/${r.json.id}/probar`);
   assert.equal(pr.json.estado, 'ok', 'el recordatorio sin bus solo avisa en la UI');
 });
+
+test('pestañas: vacío de fábrica, y solo salen direcciones web bien escritas', async t => {
+  const { mkdtempSync, writeFileSync } = require('node:fs'), { spawn } = require('node:child_process'), path = require('node:path');
+  const datos = mkdtempSync(path.join(require('node:os').tmpdir(), 'bd-pest-')), puerto = 38000 + Math.floor(Math.random() * 900);
+  const p = spawn(process.execPath, [path.join(__dirname, '..', 'server.js')], { env: { ...process.env, BEEDOCS_DATOS: datos, BEEDOCS_PUERTO: String(puerto), BEEDOCS_TOKEN: '', BEEDOCS_HOST: '127.0.0.1' }, stdio: 'ignore' });
+  t.after(() => p.kill());
+  const pide = async () => (await (await fetch(`http://127.0.0.1:${puerto}/api/pestanas`)).json()).pestanas;
+  let v; for (let i = 0; i < 60 && !v; i++) { v = await pide().catch(() => null); if (!v) await new Promise(r => setTimeout(r, 100)); }
+  require('node:assert').deepEqual(v, []);
+  writeFileSync(path.join(datos, 'config.json'), JSON.stringify({ pestanas: [{ nombre: 'Ejemplo', icono: '📐', url: 'https://ejemplo.net' }, { nombre: 'Mala', url: 'javascript:alert(1)' }, { nombre: 'Con clave', url: 'https://a:b@ejemplo.net' }, { url: 'https://sin-nombre.net' }] }));
+  require('node:assert').deepEqual(await pide(), [{ nombre: 'Ejemplo', icono: '📐', url: 'https://ejemplo.net/' }]);
+});
